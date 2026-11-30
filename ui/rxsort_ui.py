@@ -105,16 +105,11 @@ def get_bin_for_pill(pill_id):
 # ==========================================================
 
 class RxSortUI(ctk.CTk):
-    def __init__(self, supervised_demo=False, automatic_demo=False):
+    def __init__(self, supervised_demo=False, unsupervised_demo=False):
         super().__init__()
         self.supervised_demo = supervised_demo
-        self.automatic_demo = automatic_demo
-        self._auto_stop = threading.Event()
-        self._auto_active = False
-        self._auto_inflight = False
-        self._auto_job = None
-        self._auto_last = None
-        self._auto_completed = 0
+        self.unsupervised_demo = unsupervised_demo
+        self._demo_stop = threading.Event()
         self._closing = False
 
         self.title("RxSort")
@@ -226,7 +221,7 @@ class RxSortUI(ctk.CTk):
 
     def initialize_real_system(self):
         try:
-            self.controller = RxSortController(supervised_demo=self.supervised_demo, automatic_demo=self.automatic_demo)
+            self.controller = RxSortController(supervised_demo=self.supervised_demo, unsupervised_demo=self.unsupervised_demo)
             self.controller.initialize(self.controller_startup_progress)
             self.after(0, self.show_home_screen)
 
@@ -292,7 +287,7 @@ class RxSortUI(ctk.CTk):
 
         retry = ctk.CTkButton(
             card,
-            text="EXIT AND INSPECT" if (self.supervised_demo or self.automatic_demo) else "RETRY STARTUP",
+            text="EXIT AND INSPECT" if (self.supervised_demo or self.unsupervised_demo) else "RETRY STARTUP",
             width=170,
             height=42,
             corner_radius=10,
@@ -303,7 +298,7 @@ class RxSortUI(ctk.CTk):
         retry.pack()
 
     def retry_real_system(self):
-        if self.supervised_demo or self.automatic_demo:
+        if self.supervised_demo or self.unsupervised_demo:
             self.on_close()
             return
         if self.controller is not None:
@@ -318,9 +313,7 @@ class RxSortUI(ctk.CTk):
 
     def on_close(self, event=None):
         self._closing = True
-        self._auto_stop.set()
-        self._auto_active = False
-        self._cancel_auto_job()
+        self._demo_stop.set()
         if getattr(self, '_hardware_worker', None) is not None and self._hardware_worker.is_alive():
             self.after(200, self.on_close)
             return
@@ -433,7 +426,7 @@ class RxSortUI(ctk.CTk):
         self.clear_screen()
         self.create_header(
             "Medication Identification & Sorting",
-            "AUTOMATIC DEMO" if self.automatic_demo else ("SUPERVISED DEMO" if self.supervised_demo else "MOTOR-FREE VALIDATION"),
+            "UNSUPERVISED DEMO" if self.unsupervised_demo else ("SUPERVISED DEMO" if self.supervised_demo else "MOTOR-FREE VALIDATION"),
         )
 
         hero = ctk.CTkFrame(
@@ -489,168 +482,20 @@ class RxSortUI(ctk.CTk):
 
         start_button = ctk.CTkButton(
             hero,
-            text="START AUTOMATIC DEMO" if self.automatic_demo else ("START SORTING" if self.supervised_demo else "START SCAN"),
+            text="START SORTING" if (self.unsupervised_demo or self.supervised_demo) else "START SCAN",
             width=260,
             height=53,
             corner_radius=12,
             font=("Arial", 17, "bold"),
             fg_color=BLUE,
             hover_color="#1189BC",
-            command=self.start_automatic_demo if self.automatic_demo else self.show_insert_screen,
+            command=self.show_insert_screen,
         )
         start_button.pack()
 
     # ======================================================
     # INSERT SCREEN
     # ======================================================
-
-
-    def start_automatic_demo(self):
-        if self._closing or self._auto_active or self._auto_inflight or self.controller is None or not self.controller.initialized:
-            return
-        if self.controller.motion_fault:
-            self.show_system_error_screen("Demonstration stopped", "Isolate power, inspect and restart with empty bins and bin 1 aligned.")
-            return
-        self._auto_stop.clear()
-        self._auto_active = True
-        self.show_automatic_dashboard()
-        self._schedule_auto_cycle(100)
-
-    def show_automatic_dashboard(self):
-        self.clear_screen()
-        self.create_header("Automatic specimen demonstration", "TEST SPECIMENS ONLY")
-        card = ctk.CTkFrame(self, width=740, height=355, corner_radius=24, fg_color=WHITE,
-                            border_width=1, border_color=CARD_BORDER)
-        card.pack(expand=True, pady=10)
-        card.pack_propagate(False)
-        self.auto_status = ctk.CTkLabel(card, text="Waiting for specimen", font=("Arial", 22, "bold"),
-                                        text_color=TEXT, wraplength=680)
-        self.auto_status.pack(pady=(18, 6))
-        self.auto_last_label = ctk.CTkLabel(card, text="", font=("Arial", 17, "bold"),
-                                            text_color=BLUE, wraplength=680)
-        self.auto_last_label.pack(pady=4)
-        self.auto_counts = ctk.CTkLabel(card, text="", text_color=MUTED, wraplength=680)
-        self.auto_counts.pack(pady=4)
-        ctk.CTkLabel(card, text="Commanded bins only; physical delivery is not verified.\nFeed one specimen through the guarded inlet. Stay clear of moving parts.",
-                     text_color=MUTED, wraplength=680).pack(pady=5)
-        buttons = ctk.CTkFrame(card, fg_color="transparent")
-        buttons.pack(pady=8)
-        self.auto_stop_button = ctk.CTkButton(buttons, text="STOP AFTER SAFE STAGE",
-                                             fg_color=RED, width=220, command=self.request_auto_stop)
-        self.auto_stop_button.grid(row=0, column=0, padx=5)
-        self.auto_details_button = ctk.CTkButton(buttons, text="MORE INFO", width=110,
-                                                state="disabled", command=self.show_auto_details)
-        self.auto_details_button.grid(row=0, column=1, padx=5)
-        self.auto_resume_button = ctk.CTkButton(buttons, text="RESUME", width=100,
-                                               state="disabled", command=self.start_automatic_demo)
-        self.auto_resume_button.grid(row=0, column=2, padx=5)
-        self._refresh_auto_summary()
-
-    def _refresh_auto_summary(self):
-        if self._auto_last:
-            r = self._auto_last
-            self.auto_last_label.configure(text=f"{r['label']} → Bin {r['bin']} (commanded)   |   AI: {r['confidence']:.1%}")
-        summary = "  ·  ".join(f"Bin {n}: {v['count']}" for n, v in sorted(bin_contents.items()))
-        self.auto_counts.configure(text=f"Completed command cycles: {self._auto_completed}\n{summary}")
-
-    def _auto_progress(self, value, message):
-        self.after(0, lambda m=message: self._set_auto_status(m))
-
-    def _set_auto_status(self, message):
-        if self._closing:
-            return
-        try:
-            self.auto_status.configure(text=message)
-        except Exception:
-            pass
-
-    def _cancel_auto_job(self):
-        if self._auto_job is not None:
-            self.after_cancel(self._auto_job)
-            self._auto_job = None
-
-    def _schedule_auto_cycle(self, delay):
-        self._cancel_auto_job()
-        self._auto_job = self.after(delay, self._start_auto_cycle)
-
-    def _start_auto_cycle(self):
-        self._auto_job = None
-        if not self._auto_active or self._closing or self._auto_stop.is_set():
-            self._finish_auto_pause()
-            return
-        if self._auto_inflight or (getattr(self, "_hardware_worker", None) is not None and self._hardware_worker.is_alive()):
-            self._schedule_auto_cycle(100)
-            return
-        self._auto_inflight = True
-
-        def work():
-            try:
-                result = self.controller.automatic_cycle(self._auto_stop.is_set, self._auto_progress)
-            except Exception as exc:
-                result = {"status": "FAULT", "message": str(exc)}
-            self.after(0, lambda r=result: self._handle_auto_result(r))
-        self._hardware_worker = threading.Thread(target=work, daemon=True)
-        self._hardware_worker.start()
-
-    def _handle_auto_result(self, result):
-        self._auto_inflight = False
-        if self._closing:
-            return
-        if result["status"] == "FAULT":
-            self._auto_active = False
-            self._auto_stop.set()
-            self.controller.stop_demo()
-            self.show_system_error_screen("Automatic demonstration stopped", result["message"] + "\nIsolate motor power and inspect before restarting.")
-            return
-        if result["status"] == "COMPLETE":
-            self._auto_last = result
-            self._auto_completed += 1
-            pill_id, bin_number = result["pill_id"], result["bin"]
-            pill = self.controller.get_pill_info(pill_id, result["label"])
-            pill_bin_assignments[pill_id] = bin_number
-            add_pill_to_bin(bin_number, pill_id, pill)
-            self.current_pill, self.current_pill_id, self.current_bin = pill, pill_id, bin_number
-            self._refresh_auto_summary()
-        self._set_auto_status(result["message"])
-        if self._auto_stop.is_set() or result["status"] == "STOPPED":
-            self._finish_auto_pause()
-        elif result["status"] == "REVIEW":
-            self._auto_stop.set()
-            self._finish_auto_pause(result["message"])
-        elif self._auto_active:
-            # Show completed result long enough for the video, then poll again.
-            self._schedule_auto_cycle(2200 if result["status"] == "COMPLETE" else 500)
-
-    def request_auto_stop(self):
-        self._auto_stop.set()
-        self._cancel_auto_job()
-        self.auto_stop_button.configure(state="disabled")
-        self._set_auto_status("Stopping at the next safe stage; use physical disconnect for emergency.")
-        if not self._auto_inflight:
-            self._finish_auto_pause()
-
-    def _finish_auto_pause(self, message="Automatic demonstration paused."):
-        self._cancel_auto_job()
-        self._auto_active = False
-        if self._closing:
-            return
-        self._set_auto_status(message)
-        try:
-            self.auto_stop_button.configure(state="disabled")
-            self.auto_resume_button.configure(state="normal")
-            if self._auto_last:
-                self.auto_details_button.configure(state="normal")
-        except Exception:
-            pass
-
-    def show_auto_details(self):
-        if self._auto_active or not self._auto_last:
-            return
-        self.show_more_info_screen(back=self.show_paused_auto_dashboard)
-
-    def show_paused_auto_dashboard(self):
-        self.show_automatic_dashboard()
-        self._finish_auto_pause()
 
 
     def show_insert_screen(self):
@@ -734,6 +579,9 @@ class RxSortUI(ctk.CTk):
     # ======================================================
 
     def start_scan(self):
+        if self._closing or (getattr(self, '_hardware_worker', None) is not None and self._hardware_worker.is_alive()):
+            return
+        self._demo_stop.clear()
         self.show_scanning_screen()
         worker = threading.Thread(
             target=self.run_scan_process,
@@ -909,6 +757,10 @@ class RxSortUI(ctk.CTk):
             )
             return
 
+        if self.unsupervised_demo:
+            self.run_unsupervised_scan()
+            return
+
         try:
             result = self.controller.scan_and_identify(
                 self.real_scan_progress,
@@ -941,6 +793,66 @@ class RxSortUI(ctk.CTk):
                     str(e),
                 ),
             )
+
+
+    def run_unsupervised_scan(self):
+        # Exactly one cycle per SCAN PILL press. No polling or auto-restart.
+        try:
+            result = self.controller.unsupervised_cycle(
+                self._demo_stop.is_set,
+                self.unsupervised_progress,
+                self.unsupervised_route,
+            )
+            self.after(0, lambda r=result: self.finish_unsupervised_scan(r))
+        except Exception as exc:
+            self.controller.stop_demo()
+            self.after(0, lambda e=exc: self.finish_unsupervised_scan(
+                {"status": "FAULT", "message": str(e)}))
+
+    def unsupervised_progress(self, value, message):
+        self.after(0, lambda m=message: self.update_unsupervised_progress(m))
+
+    def update_unsupervised_progress(self, message):
+        if self._closing:
+            return
+        if self.sort_destination_label is not None:
+            self.update_real_sort_status(message)
+        else:
+            # Preserve the scanning screen and its animation during the second capture.
+            progress = 0.7 if "second capture" in message else 0.25
+            self.update_real_scan_progress(progress, message)
+
+    def unsupervised_route(self, route):
+        self.after(0, lambda r=route: self.show_unsupervised_routing(r))
+
+    def show_unsupervised_routing(self, route):
+        if self._closing:
+            return
+        pill = self.controller.get_pill_info(route["pill_id"], route["label"])
+        self.show_sorting_screen(pill, route["bin"], auto_complete=False)
+
+    def finish_unsupervised_scan(self, result):
+        if self._closing:
+            return
+        status = result["status"]
+        if status == "COMPLETE":
+            pill_id, bin_number = result["pill_id"], result["bin"]
+            pill = self.controller.get_pill_info(pill_id, result["label"])
+            pill_bin_assignments[pill_id] = bin_number
+            add_pill_to_bin(bin_number, pill_id, pill)
+            self.current_pill_id = pill_id
+            self.show_success_screen(pill, bin_number)
+        elif status == "WAITING" and result.get("empty_confirmed_by_ai"):
+            self.show_no_pill_screen()
+        elif status in ("WAITING", "REVIEW", "STOPPED"):
+            self.show_validation_result("No sorting performed", result["message"])
+        else:
+            self.controller.stop_demo()
+            self.show_system_error_screen(
+                "Sorting cycle stopped",
+                result["message"] + "\nIsolate motor power and inspect before restarting.",
+            )
+
 
     def show_validation_result(self, title, message):
         self.scan_animation_running = False
@@ -1257,8 +1169,8 @@ class RxSortUI(ctk.CTk):
 
         self.clear_screen()
         self.create_header(
-            "Sort Complete",
-            "OPERATOR VERIFIED" if self.supervised_demo else "READY",
+            "Sorting Cycle Complete" if self.unsupervised_demo else "Sort Complete",
+            "DEMO — DELIVERY UNVERIFIED" if self.unsupervised_demo else ("OPERATOR VERIFIED" if self.supervised_demo else "READY"),
         )
 
         card = ctk.CTkFrame(
@@ -1275,8 +1187,8 @@ class RxSortUI(ctk.CTk):
 
         badge = ctk.CTkLabel(
             card,
-            text="✓  SORT COMPLETE",
-            width=155,
+            text="✓  CYCLE COMPLETE" if self.unsupervised_demo else "✓  SORT COMPLETE",
+            width=170 if self.unsupervised_demo else 155,
             height=30,
             corner_radius=13,
             fg_color=LIGHT_GREEN,
@@ -1310,7 +1222,7 @@ class RxSortUI(ctk.CTk):
 
         bin_label = ctk.CTkLabel(
             card,
-            text=f"CAROUSEL BIN {bin_number}",
+            text=f"COMMANDED BIN {bin_number}" if self.unsupervised_demo else f"CAROUSEL BIN {bin_number}",
             width=150,
             height=34,
             corner_radius=10,
@@ -1388,7 +1300,7 @@ class RxSortUI(ctk.CTk):
         self.clear_screen()
         self.create_header(
             "Medication Information",
-            (f"COMMANDED BIN {self.current_bin}" if self.automatic_demo else f"BIN {self.current_bin}") if self.current_bin is not None else "REFERENCE CATALOG",
+            (f"COMMANDED BIN {self.current_bin}" if self.unsupervised_demo else f"BIN {self.current_bin}") if self.current_bin is not None else "REFERENCE CATALOG",
         )
 
         card = ctk.CTkFrame(
@@ -1613,7 +1525,7 @@ class RxSortUI(ctk.CTk):
         self.clear_screen()
         self.create_header(
             "Carousel Bin Map",
-            "TAP A BIN",
+            "COMMANDED BINS" if self.unsupervised_demo else "TAP A BIN",
         )
 
         card = ctk.CTkFrame(
@@ -1728,8 +1640,8 @@ class RxSortUI(ctk.CTk):
         instructions = ctk.CTkLabel(
             self.bin_detail_panel,
             text=(
-                "Tap any numbered bin on the\n"
-                "carousel to see its contents."
+                "Tap a numbered bin to see its\nrecorded command cycles." if self.unsupervised_demo else
+                "Tap any numbered bin on the\ncarousel to see its contents."
             ),
             font=("Arial", 13),
             text_color=MUTED,
@@ -1809,7 +1721,7 @@ class RxSortUI(ctk.CTk):
                 )
                 strength.pack()
 
-            count_text = f"{count} pill" if count == 1 else f"{count} pills"
+            count_text = (f"{count} cycle" if count == 1 else f"{count} cycles") if self.unsupervised_demo else (f"{count} pill" if count == 1 else f"{count} pills")
 
             quantity = ctk.CTkLabel(
                 self.bin_detail_panel,
