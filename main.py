@@ -1,16 +1,5 @@
-from database.database_manager import get_pill_by_id
+"""Launch the current touchscreen from the repository root."""
+from ui.rxsort_ui import RxSortUI
 
-print("RxSort starting...")
-
-pill_id = int(input("Simulated AI pill ID: "))
-
-pill = get_pill_by_id(pill_id)
-
-if pill:
-    print("\nPill identified:")
-    print("Medication:", pill[1])
-    print("Strength:", pill[3])
-    print("Color:", pill[5])
-    print("Shape:", pill[6])
-else:
-    print("\nUnknown Pill - send to reject bin.")
+if __name__ == "__main__":
+    RxSortUI().mainloop()

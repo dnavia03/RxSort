@@ -1,4 +1,4 @@
-from system_controller import RxSortController, RxSortHardwareError
+from ui.system_controller import RxSortController, RxSortHardwareError
 import random
 import threading
 import time
@@ -30,7 +30,7 @@ UI_SCALE = 1.20
 # True = kiosk-style fullscreen on the touchscreen.
 FULLSCREEN = True
 
-REJECT_BIN = 10
+from config import REJECT_BIN
 
 # Keep True while testing the UI without the real AI/hardware workflow.
 DEMO_MODE = False
@@ -324,6 +324,7 @@ class RxSortUI(ctk.CTk):
             target=self.initialize_real_system,
             daemon=True,
         )
+        self._hardware_worker = worker
         worker.start()
 
     def initialize_real_system(self):
@@ -416,6 +417,9 @@ class RxSortUI(ctk.CTk):
         self.after(100, self.start_real_system_initialization)
 
     def on_close(self, event=None):
+        if getattr(self, '_hardware_worker', None) is not None and self._hardware_worker.is_alive():
+            self.after(200, self.on_close)
+            return
         try:
             if self.controller is not None:
                 self.controller.shutdown(suppress_errors=True)
@@ -682,6 +686,7 @@ class RxSortUI(ctk.CTk):
             target=self.run_scan_process,
             daemon=True,
         )
+        self._hardware_worker = worker
         worker.start()
 
     def show_scanning_screen(self):
@@ -862,87 +867,16 @@ class RxSortUI(ctk.CTk):
                 self.after(0, self.show_no_pill_screen)
                 return
 
-            if decision == "REJECT":
-                self.after(
-                    0,
-                    lambda: self.show_reject_sorting_screen(
-                        auto_complete=False
-                    ),
-                )
-
-                # Give Tk time to render the reject screen before the motor work.
-                time.sleep(0.10)
-
-                self.controller.reject_pill(
-                    self.real_sort_progress,
-                )
-
-                self.after(0, self.show_reject_screen)
+            if decision == "REVIEW":
+                self.after(0, lambda r=result: self.show_validation_result(
+                    "Manual review required", r["reason"]))
                 return
-
             if decision != "IDENTIFIED":
-                raise RxSortHardwareError(
-                    f"Unexpected identification decision: {decision}"
-                )
-
+                raise RxSortHardwareError(f"Unexpected decision: {decision}")
             pill_id = result["pill_id"]
-            pill = self.controller.get_pill_info(
-                pill_id,
-                result.get("label", ""),
-            )
-
-            # If this pill exists in the demo display dictionary, retain the
-            # richer description/image information already used by the UI.
-            if pill_id in DEMO_PILLS:
-                demo_pill = DEMO_PILLS[pill_id].copy()
-                for key, value in pill.items():
-                    if value not in (None, "", "Unknown", "Medication"):
-                        demo_pill[key] = value
-                pill = demo_pill
-
-            bin_number = get_bin_for_pill(pill_id)
-
-            if bin_number is None:
-                self.after(0, self.show_carousel_full_screen)
-                return
-
-            self.current_pill_id = pill_id
-            self.current_pill = pill
-            self.current_bin = bin_number
-
-            # Immediately show the real identification result and pill image.
-            self.after(
-                0,
-                lambda: self.show_sorting_screen(
-                    pill,
-                    bin_number,
-                    auto_complete=False,
-                ),
-            )
-
-            time.sleep(0.10)
-
-            # These calls block this worker thread until the REAL carousel and
-            # pusher have physically completed their work.
-            self.controller.sort_to_bin(
-                bin_number,
-                self.real_sort_progress,
-            )
-
-            # Only count the pill after the mechanical cycle succeeds.
-            add_pill_to_bin(
-                bin_number,
-                pill_id,
-                pill,
-            )
-
-            self.after(
-                0,
-                lambda: self.show_success_screen(
-                    pill,
-                    bin_number,
-                ),
-            )
+            pill = self.controller.get_pill_info(pill_id, result.get("label", ""))
+            self.after(0, lambda p=pill, r=result: self.show_validation_result(
+                "Identification candidate", f"{p['name']}  ({r['confidence']:.1%})\nRemove specimen manually. No motor movement or bin count."))
 
         except Exception as error:
             self.after(
@@ -952,6 +886,14 @@ class RxSortUI(ctk.CTk):
                     str(e),
                 ),
             )
+
+    def show_validation_result(self, title, message):
+        self.scan_animation_running = False
+        self.clear_screen()
+        self.create_header("Validation", "MOTORS DISABLED")
+        ctk.CTkLabel(self, text=title, font=("Arial", 24, "bold")).pack(pady=25)
+        ctk.CTkLabel(self, text=message, wraplength=650, font=("Arial", 16)).pack(pady=20)
+        ctk.CTkButton(self, text="RETURN HOME", command=self.show_home_screen).pack(pady=20)
 
     def real_scan_progress(self, value, message):
         self.after(

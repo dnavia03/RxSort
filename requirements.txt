@@ -1,0 +1,8 @@
+# Install Picamera2/libcamera through Raspberry Pi OS apt, not pip.
+edge_impulse_linux
+gpiozero
+adafruit-circuitpython-neopixel
+customtkinter
+Pillow
+numpy
+opencv-python

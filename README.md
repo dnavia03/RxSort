@@ -1,114 +1,58 @@
-# RxSort
+# RxSort — cleanup branch
 
-RxSort is an automated pill identification and sorting system developed as a Senior Design project. The goal of the system is to use computer vision, artificial intelligence, and embedded hardware to identify individual medications and sort them into the correct storage location.
+Academic proof-of-concept, not a certified medical device. Do not use predictions for medication consumption or unattended medication sorting.
 
-The system is being developed using a Raspberry Pi 5 as the main controller.
+This branch preserves the November 30 camera settings, four new models and physical calibration. The prior branch `pre-cleanup` preserves old code, models, videos and recorded trials. Generated captures are ignored by Git. Git history remains intact.
 
-## System Overview
+## On the Raspberry Pi
 
-The current RxSort workflow is:
+Use the existing working virtual environment. From the repository root:
 
-Physical Pill → Camera → AI Identification → Pill Database → Sort / Reject Decision
+```bash
+source .venv/bin/activate
+chmod +x models/*.eim
+python -m unittest discover -s tests -v
+```
 
-A pill is positioned in the camera inspection area where an image is captured. The image is processed by a trained image classification model, which returns a predicted pill class and confidence value. The prediction is then connected to the RxSort medication database.
+Keep motor power physically disconnected for AI tests. Close any other camera program. Confirm top camera ID 0, bottom ID 1, top LED 25%, bottom LED physically off, and focus/crops in config.py.
 
-## Hardware
+```bash
+python -m ai_interface.dual_camera_compare --mode both --verify
+```
 
-- Raspberry Pi 5
-- Raspberry Pi Camera Module 3
-- Pill feeding and sorting mechanism (in development)
-- Rotating storage carousel (in development)
+Select known specimens before each scan, Q to finish. The original program saves CSV, JSONL, images and a ZIP under runtime/ai_comparison. For large uploads:
 
-## Software
+```bash
+python -m ai_interface.export_test_images
+```
 
-The software is primarily written in Python and is organized into separate components for computer vision, artificial intelligence, database management, testing, and hardware control.
+## Touchscreen
 
-### Computer Vision
+```bash
+bash launch_rxsort.sh
+```
 
-The Raspberry Pi Camera Module 3 is controlled using Picamera2.
+The touchscreen uses the same capture and inference code as the comparison CLI, provisionally uses custom V3, and uses strict agreement. **The real-mode UI is motor-free in this branch**: it displays candidate/empty/review results, not physical sorting success. No bin assignments are changed. The adaptive rule remains a test-only simulation and empty disagreement always requires review. This is a deliberate validation gate until independent supported/unsupported pill tests and carousel positioning are complete.
 
-The vision system currently supports:
+## Mechanical bench test
 
-- Live camera preview
-- Autofocus
-- Pill image capture
-- Organized image collection for AI training
-- Top and bottom pill image datasets
+Use inert test pieces, supervision, physical alignment to bin 1 and a retracted pusher. Do not run with the camera/UI test or actual medication. The preserved mechanical diagnostic is:
 
-### AI Pill Identification
+```bash
+python -m hardware.carousel_pusher_test
+```
 
-An initial pill classification model was trained using Google Teachable Machine and exported as a TensorFlow Lite model.
+The original GPIO and pulse settings are unchanged. No home sensor or feedback confirms bin alignment. Stop if movement is interrupted, manually inspect and realign before restarting. Motor disable is protected on cycle exceptions.
 
-The model currently contains three pill classes:
+## Other utilities
 
-- Ibuprofen
-- Simvastatin
-- Amlodipine
+- `python -m vision.capture_images`: dataset collection, retains preview configuration for compatibility; capture configuration equivalence still needs testing.
+- `python -m ai_interface.check_model "models/<file>.eim" --image path/to/cropped.jpg`: model metadata and saved-image replay.
+- `python -m database.manage_pills`: read-only catalog inspection.
+- `config.py`: shared camera, lighting, crop, model, label and motor settings.
 
-The TensorFlow Lite model is executed locally on the Raspberry Pi using LiteRT.
+Dependencies in requirements.txt are indicative, not a tested lockfile. Install Picamera2 and libcamera through Raspberry Pi OS; retain existing known-working packages. The SQLite catalog is preserved without modifying medication records. Tests verify mapped medication names and IDs, and may reveal catalog inconsistencies that require human verification.
 
-The current AI pipeline is:
+## Before enabling automatic actuation
 
-Camera Image → Image Preprocessing → TFLite Model → Class Prediction → Database Pill ID
-
-Classification accuracy is still being tested and improved. The current model is a proof-of-concept and is not intended for medical use.
-
-### Medication Database
-
-RxSort uses SQLite to store medication information.
-
-Stored information can include:
-
-- Pill ID
-- Medication name
-- Brand name
-- Strength
-- Imprint
-- Color
-- Shape
-- Dosage form
-- Physical dimensions
-
-AI predictions are mapped to their corresponding database pill IDs so that medication information can be retrieved after identification.
-
-## Decision Logic
-
-RxSort is designed to make a SORT or REJECT decision after identification.
-
-A pill can be rejected when the identification confidence is below the required threshold or when the system cannot safely identify the medication.
-
-The current confidence threshold used during development is 80%.
-
-## Project Structure
-
-RxSort/
-├── ai_interface/
-├── database/
-├── models/
-├── tests/
-├── vision/
-├── main.py
-├── pills_database.csv
-└── README.md
-
-The image training dataset is stored locally and is not included in this repository.
-
-## Current Development
-
-Current development is focused on:
-
-- Improving AI pill identification accuracy
-- Live camera-based pill identification
-- Connecting AI predictions with the medication database
-- Developing SORT / REJECT logic
-- Integrating the software with the physical sorting mechanism
-
-## Project Status
-
-RxSort is currently under active development as a Senior Design prototype.
-
-The current software demonstrates the foundation for camera-based pill imaging, AI model inference, medication database management, and automated sorting decisions.
-
-## Disclaimer
-
-RxSort is an academic prototype and is not a certified medical device. The current system should not be used to make real-world medication or healthcare decisions.
+Complete independent verified AI validation, unsupported and empty trials, database record checks, repeated carousel alignment and fault tests, and coordinated hardware integration. The current motor-free UI intentionally does not claim that a pill was sorted. The historic working checkout is available on pre-cleanup.

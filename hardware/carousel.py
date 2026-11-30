@@ -6,24 +6,13 @@ from time import sleep
 # RXSORT CAROUSEL CONFIGURATION
 # ==========================================================
 
-STEP_PIN = 3
-DIR_PIN = 2
-ENABLE_PIN = 4
-
-TOTAL_BINS = 10
-
-# Measured during testingq
-STEPS_PER_BIN = 39
-
-# Working motor speed from test_carousel.py
-STEP_DELAY = 0.004
-
+from config import (CAROUSEL_PINS, TOTAL_BINS, CAROUSEL_STEPS_PER_BIN,
+                    CAROUSEL_STEP_DELAY, HOME_BIN)
+STEP_PIN, DIR_PIN, ENABLE_PIN = CAROUSEL_PINS
+STEPS_PER_BIN = CAROUSEL_STEPS_PER_BIN
+STEP_DELAY = CAROUSEL_STEP_DELAY
 CLOCKWISE_DIRECTION = 1
 COUNTERCLOCKWISE_DIRECTION = 0
-
-# Assume bin 1 is aligned at startup for now
-HOME_BIN = 1
-
 
 # ==========================================================
 # CURRENT STATE
@@ -106,6 +95,8 @@ def calculate_bin_movement(target_bin):
 
     global current_bin
 
+    if current_bin is None:
+        raise RuntimeError("Carousel position unknown; manually align and home before movement.")
     if target_bin < 1 or target_bin > TOTAL_BINS:
         raise ValueError(
             f"Bin must be between 1 and {TOTAL_BINS}"
@@ -169,14 +160,18 @@ def rotate_to_bin(target_bin):
         f"\nMotor steps: {total_steps}"
     )
 
-    enable_motor()
-
-    move_steps(
-        total_steps,
-        direction
-    )
-
-    disable_motor()
+    try:
+        enable_motor()
+        move_steps(total_steps, direction)
+    except BaseException:
+        current_bin = None
+        raise
+    finally:
+        try:
+            disable_motor()
+        except BaseException:
+            current_bin = None
+            raise
 
     current_bin = target_bin
 

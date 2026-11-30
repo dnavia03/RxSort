@@ -1,7 +1,5 @@
-#!/bin/bash
-
-cd /home/diegonavia07/RxSort
-
+#!/usr/bin/env bash
+set -e
+cd "$(dirname "$0")"
 source .venv/bin/activate
-
-python ui/rxsort_ui.py
+exec python -m main

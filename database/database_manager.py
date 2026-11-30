@@ -1,19 +1,14 @@
+"""Read the prototype's single medication catalog."""
 import sqlite3
-
-DATABASE_PATH = "database/rxsort.db"
-
+from contextlib import closing
+from config import DATABASE_PATH
 
 def get_pill_by_id(pill_id):
-    connection = sqlite3.connect(DATABASE_PATH)
-    cursor = connection.cursor()
+    with closing(sqlite3.connect(DATABASE_PATH.as_uri() + "?mode=ro", uri=True)) as conn:
+        return conn.execute("SELECT * FROM pills WHERE pill_id = ?", (pill_id,)).fetchone()
 
-    cursor.execute(
-        "SELECT * FROM pills WHERE pill_id = ?",
-        (pill_id,)
-    )
-
-    pill = cursor.fetchone()
-
-    connection.close()
-
-    return pill
+def get_pill_record(pill_id):
+    with closing(sqlite3.connect(DATABASE_PATH.as_uri() + "?mode=ro", uri=True)) as conn:
+        conn.row_factory = sqlite3.Row
+        row = conn.execute("SELECT * FROM pills WHERE pill_id = ?", (pill_id,)).fetchone()
+        return dict(row) if row else None

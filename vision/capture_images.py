@@ -18,16 +18,9 @@ os.environ.pop("QT_QPA_FONTDIR", None)
 # RXSORT DATASET CONFIGURATION
 # ==========================================================
 
-DATASET_PATH = Path("dataset")
-
-TOP_CAMERA_ID = 0
-BOTTOM_CAMERA_ID = 1
-
-TOP_FOCUS = 8.00
-BOTTOM_FOCUS = 9.00
-
-IMAGE_SIZE = (1280, 720)
-
+from config import ROOT, TOP_CAMERA_ID, BOTTOM_CAMERA_ID, TOP_FOCUS, BOTTOM_FOCUS, CAPTURE_SIZE
+DATASET_PATH = ROOT / "dataset"
+IMAGE_SIZE = CAPTURE_SIZE
 
 # ==========================================================
 # GET NEXT IMAGE NUMBER
@@ -66,41 +59,7 @@ def get_next_image_number(folder):
 # MANUAL CROP FUNCTION
 # ==========================================================
 
-def crop_image(
-    image,
-    x,
-    y,
-    width,
-    height
-):
-
-    image_height, image_width = image.shape[:2]
-
-    x = max(
-        0,
-        min(x, image_width - 1)
-    )
-
-    y = max(
-        0,
-        min(y, image_height - 1)
-    )
-
-    width = min(
-        width,
-        image_width - x
-    )
-
-    height = min(
-        height,
-        image_height - y
-    )
-
-    return image[
-        y:y + height,
-        x:x + width
-    ]
-
+from vision.crop_settings import crop_image
 
 # ==========================================================
 # CAPTURE MATCHED IMAGE PAIR

@@ -19,7 +19,7 @@ LED_COUNT = TOP_LED_COUNT + BOTTOM_LED_COUNT
 # ==========================================================
 
 # Warm white / warm amber-ish scan color
-SCAN_COLOR = (255, 225, 140)
+from config import SCAN_COLOR, TOP_BRIGHTNESS, BOTTOM_BRIGHTNESS
 
 OFF_COLOR = (0, 0, 0)
 
@@ -29,10 +29,10 @@ OFF_COLOR = (0, 0, 0)
 # ==========================================================
 
 # Top already looks good
-TOP_BRIGHTNESS = 0.25
+
 
 # Bottom is brighter
-BOTTOM_BRIGHTNESS = 0.50
+
 
 
 # ==========================================================

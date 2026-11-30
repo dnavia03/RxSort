@@ -6,18 +6,11 @@ from time import sleep
 # Fill these in later during hardware integration
 # ==========================================================
 
-STEP_PIN = 9
-DIR_PIN = 10
-ENABLE_PIN = 11
-
-PUSH_STEPS = 3200
-RETRACT_STEPS = 3200
-
-STEP_DELAY = 0.001
-
+from config import PUSHER_PINS, PUSH_STEPS, RETRACT_STEPS, PUSHER_STEP_DELAY
+STEP_PIN, DIR_PIN, ENABLE_PIN = PUSHER_PINS
+STEP_DELAY = PUSHER_STEP_DELAY
 PUSH_DIRECTION = 0
 RETRACT_DIRECTION = 1
-
 
 # ==========================================================
 # HARDWARE INITIALIZATION
@@ -176,13 +169,12 @@ def push_cycle():
 
     print("\nStarting pusher cycle...")
 
-    extend_pusher()
-
-    sleep(0.5)
-
-    retract_pusher()
-
-    disable_motor()
+    try:
+        extend_pusher()
+        sleep(0.5)
+        retract_pusher()
+    finally:
+        disable_motor()
 
     print("Pusher cycle complete.\n")
 

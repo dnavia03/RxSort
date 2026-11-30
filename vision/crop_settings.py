@@ -1,3 +1,4 @@
+from config import TOP_CROP, BOTTOM_CROP
 import cv2
 
 # ==========================================================
@@ -19,20 +20,20 @@ import cv2
 
 # ---------------- TOP CAMERA ----------------
 
-TOP_CROP_X = 390
-TOP_CROP_Y = 200
+TOP_CROP_X = TOP_CROP[0]
+TOP_CROP_Y = TOP_CROP[1]
 
-TOP_CROP_WIDTH = 500
-TOP_CROP_HEIGHT = 500
+TOP_CROP_WIDTH = TOP_CROP[2]
+TOP_CROP_HEIGHT = TOP_CROP[3]
 
 
 # ---------------- BOTTOM CAMERA ----------------
 
-BOTTOM_CROP_X = 340
-BOTTOM_CROP_Y = 220
+BOTTOM_CROP_X = BOTTOM_CROP[0]
+BOTTOM_CROP_Y = BOTTOM_CROP[1]
 
-BOTTOM_CROP_WIDTH = 500
-BOTTOM_CROP_HEIGHT = 500
+BOTTOM_CROP_WIDTH = BOTTOM_CROP[2]
+BOTTOM_CROP_HEIGHT = BOTTOM_CROP[3]
 
 
 # ==========================================================
