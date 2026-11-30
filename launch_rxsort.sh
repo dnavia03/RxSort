@@ -2,4 +2,4 @@
 set -e
 cd "$(dirname "$0")"
 source .venv/bin/activate
-exec python -m main
+exec python -m main "$@"

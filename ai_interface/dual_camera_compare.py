@@ -409,13 +409,13 @@ def main():
 
                 # Capture only ONE pair of images.
 
-                imgs = capture_pair(
-                    cameras,
-                    folder,
-                    lighting,
-                    crops,
-                    cv2
-                )
+                capture_error = None
+                try:
+                    imgs = capture_pair(cameras, folder, lighting, crops, cv2)
+                except Exception as exc:
+                    imgs = {}
+                    capture_error = str(exc)
+                    print("Capture failed; trial recorded for review:", capture_error)
 
                 record = {
 
@@ -442,6 +442,8 @@ def main():
 
                         try:
 
+                            if capture_error:
+                                raise RuntimeError(capture_error)
                             p = classify(
 
                                 runners[group, side],

@@ -45,3 +45,9 @@ CAROUSEL_PINS = (3, 2, 4)
 CAROUSEL_STEPS_PER_BIN, CAROUSEL_STEP_DELAY = 39, 0.004
 PUSHER_PINS = (9, 10, 11)
 PUSH_STEPS, RETRACT_STEPS, PUSHER_STEP_DELAY = 3200, 3200, 0.001
+
+# Fixed bins for the five known demonstration specimens.
+DEMO_BIN_BY_ID = {5: 1, 13: 2, 6: 3, 15: 4, 9: 5}
+# Provisional gross-dark-frame check (not a presence detector).
+MIN_CROP_MEAN = {"top": 25.0, "bottom": 30.0}
+CAPTURE_ATTEMPTS = 2

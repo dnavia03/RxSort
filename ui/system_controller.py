@@ -1,6 +1,9 @@
 """Prototype controller: shared inference; motor-free touchscreen validation."""
 from contextlib import ExitStack
 from datetime import datetime, timezone
+import json
+from config import DEMO_BIN_BY_ID
+from vision.camera import CaptureQualityError
 from config import (ROOT, MODELS, FILES, DEFAULT_MODEL_PAIR, LABEL_TO_PILL_ID,
                     PILL_IMAGE_FOLDER, CONFIDENCE_THRESHOLD)
 from database.database_manager import get_pill_record
@@ -12,13 +15,17 @@ class RxSortHardwareError(RuntimeError):
     pass
 
 class RxSortController:
-    def __init__(self, confidence_threshold=CONFIDENCE_THRESHOLD, model_pair=DEFAULT_MODEL_PAIR):
+    def __init__(self, confidence_threshold=CONFIDENCE_THRESHOLD, model_pair=DEFAULT_MODEL_PAIR, supervised_demo=False):
         self.confidence_threshold = confidence_threshold
         self.model_pair = model_pair
         self.initialized = False
         self.busy = False
         self.stack = ExitStack()
         self.runs = ROOT / "runtime" / "ui_scans"
+        self.supervised_demo = supervised_demo
+        self.pending = None
+        self.motion_fault = False
+        self.phase = "idle"
 
     def initialize(self, progress_callback=None):
         if self.initialized:
@@ -35,15 +42,26 @@ class RxSortController:
                             for side in ("top", "bottom")}
             self._progress(progress_callback, 0.6, "Starting both cameras...")
             self.cameras = open_cameras(self.stack)
+            if self.supervised_demo:
+                from hardware import carousel, pusher
+                self.carousel, self.pusher = carousel, pusher
+                self.stack.callback(safe_call, carousel.shutdown_carousel)
+                if carousel.initialize_carousel() is False:
+                    raise RxSortHardwareError("Carousel initialization failed")
+                carousel.home_carousel()
+                self.stack.callback(safe_call, pusher.shutdown_pusher)
+                if pusher.initialize_pusher() is False:
+                    raise RxSortHardwareError("Pusher initialization failed")
             self.initialized = True
-            self._progress(progress_callback, 1.0, "Ready: motor-free validation")
+            self._progress(progress_callback, 1.0, "Ready: supervised demonstration" if self.supervised_demo else "Ready: motor-free validation")
         except Exception as exc:
             self.stack.close()
             raise RxSortHardwareError(str(exc)) from exc
 
     def scan_and_identify(self, progress_callback=None):
-        if not self.initialized or self.busy:
+        if not self.initialized or self.busy or self.motion_fault or self.phase != "idle":
             raise RxSortHardwareError("Controller is not ready")
+        self.pending = None
         self.busy = True
         try:
             folder = self.runs / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ")
@@ -60,18 +78,65 @@ class RxSortController:
                       "label": label, "pill_id": LABEL_TO_PILL_ID.get(label),
                       "confidence": min(top["confidence"], bottom["confidence"]),
                       "reason": result["reason"], "top": top, "bottom": bottom}
+            (folder / "result.json").write_text(json.dumps(output, indent=2))
+            if self.supervised_demo and output["decision"] == "IDENTIFIED":
+                self.pending = output.copy()
             self._progress(progress_callback, 1.0, result["reason"])
             return output
+        except CaptureQualityError as exc:
+            return {"decision": "REVIEW", "reason": str(exc) + ". Reposition and rescan."}
         except Exception as exc:
             raise RxSortHardwareError(str(exc)) from exc
         finally:
             self.busy = False
 
-    def sort_to_bin(self, *args, **kwargs):
-        raise RxSortHardwareError("Motor movement disabled in cleanup UI; use supervised mechanical test separately.")
+    def cancel_candidate(self):
+        if self.phase != "idle" or self.busy:
+            raise RxSortHardwareError("Cannot cancel during motion")
+        self.pending = None
 
-    def reject_pill(self, *args, **kwargs):
-        raise RxSortHardwareError("Motor movement disabled; remove the specimen manually.")
+    def position_demo_bin(self, verified_label):
+        if not self.supervised_demo or not self.initialized or self.motion_fault or self.busy or self.phase != "idle":
+            raise RxSortHardwareError("Demo movement is not enabled or ready")
+        candidate = self.pending
+        self.pending = None
+        if not candidate or candidate["label"] != verified_label:
+            raise RxSortHardwareError("Known specimen does not match AI candidate; rescan")
+        bin_number = DEMO_BIN_BY_ID.get(candidate["pill_id"])
+        if bin_number is None:
+            raise RxSortHardwareError("Specimen outside five-class demo")
+        self.busy = True
+        try:
+            self.carousel.rotate_to_bin(bin_number)
+            self.phase = "positioned"
+            return bin_number
+        except BaseException:
+            self.motion_fault = True
+            raise
+        finally:
+            self.busy = False
+
+    def push_demo_specimen(self):
+        if not self.supervised_demo or not self.initialized or self.motion_fault or self.busy or self.phase != "positioned":
+            raise RxSortHardwareError("No confirmed positioned demonstration")
+        self.busy = True
+        try:
+            self.pusher.push_cycle()
+            self.phase = "awaiting_drop"
+        except BaseException:
+            self.motion_fault = True
+            raise
+        finally:
+            self.busy = False
+
+    def confirm_demo_drop(self):
+        if self.phase != "awaiting_drop" or self.busy or self.motion_fault:
+            raise RxSortHardwareError("No completed cycle to confirm")
+        self.phase = "idle"
+
+    def stop_demo(self):
+        self.pending = None
+        self.motion_fault = True
 
     def get_pill_info(
         self,
@@ -81,8 +146,8 @@ class RxSortController:
         row = self._database_row_for_pill(
             pill_id
         )
-        if not row:
-            raise RxSortHardwareError(f"No verified database record for pill ID {pill_id}")
+        if not row or str(row.get("medication_name", "")).strip().casefold() != fallback_label.strip().casefold():
+            row = {}
 
         name = (
             row.get("medication_name")
@@ -104,7 +169,7 @@ class RxSortController:
             ),
             "description": (
                 row.get("description")
-                or "Medication identified by the RxSort dual-camera AI system."
+                or "Demonstration specimen; not for medication-use decisions."
             ),
         }
 

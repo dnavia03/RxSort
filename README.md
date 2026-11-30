@@ -32,7 +32,7 @@ python -m ai_interface.export_test_images
 bash launch_rxsort.sh
 ```
 
-The touchscreen uses the same capture and inference code as the comparison CLI, provisionally uses custom V3, and uses strict agreement. **The real-mode UI is motor-free in this branch**: it displays candidate/empty/review results, not physical sorting success. No bin assignments are changed. The adaptive rule remains a test-only simulation and empty disagreement always requires review. This is a deliberate validation gate until independent supported/unsupported pill tests and carousel positioning are complete.
+The touchscreen uses the same capture and inference code as the comparison CLI, provisionally uses custom V3, and uses strict agreement. The default UI is motor-free: it displays candidate/empty/review results, not physical sorting success. No bin assignments are changed. The adaptive rule remains a test-only simulation and empty disagreement always requires review. This is a deliberate validation gate until independent supported/unsupported pill tests and carousel positioning are complete.
 
 ## Mechanical bench test
 
@@ -56,3 +56,15 @@ Dependencies in requirements.txt are indicative, not a tested lockfile. Install 
 ## Before enabling automatic actuation
 
 Complete independent verified AI validation, unsupported and empty trials, database record checks, repeated carousel alignment and fault tests, and coordinated hardware integration. The current motor-free UI intentionally does not claim that a pill was sorted. The historic working checkout is available on pre-cleanup.
+
+## Supervised filming mode
+
+Use only dedicated test specimens that will never be consumed. First verify the mechanical bench test with inert pieces. Empty all bins, physically align bin 1 and retract the pusher with power isolated; ensure guards and a power disconnect are available. Then:
+
+```bash
+bash launch_rxsort.sh --supervised-demo
+```
+
+Type READY after physical checks. Strict custom V3 agreement is used; nothing or review causes no movement. Select the known specimen independently of the candidate. Verify the destination bin is physically aligned before pressing PUSH, then confirm actual drop and retraction before the count increments. Stop on any uncertainty. Do not restart without emptying and realigning the carousel. Fixed demo bins are 1 Amlodipine/Benazepril, 2 Benadryl, 3 Fexofenadine, 4 Labetalol, 5 Prazosin. Bin 10 is reserved but not automatically actuated.
+
+Both CLI and UI discard a frame after LED stabilization and retry a grossly dark crop once. The provisional mean-brightness thresholds are not calibrated for presence or medication identification. Failed attempts remain in diagnostic folders. No automatic medication sorting is enabled.

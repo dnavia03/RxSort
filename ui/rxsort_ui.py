@@ -1,4 +1,3 @@
-from ui.system_controller import RxSortController, RxSortHardwareError
 import random
 import threading
 import time
@@ -30,7 +29,8 @@ UI_SCALE = 1.20
 # True = kiosk-style fullscreen on the touchscreen.
 FULLSCREEN = True
 
-from config import REJECT_BIN
+from ui.system_controller import RxSortController, RxSortHardwareError
+from config import REJECT_BIN, DEMO_BIN_BY_ID, LABEL_TO_PILL_ID, EMPTY
 
 # Keep True while testing the UI without the real AI/hardware workflow.
 DEMO_MODE = False
@@ -217,8 +217,9 @@ def get_bin_for_pill(pill_id):
 # ==========================================================
 
 class RxSortUI(ctk.CTk):
-    def __init__(self):
+    def __init__(self, supervised_demo=False):
         super().__init__()
+        self.supervised_demo = supervised_demo
 
         self.title("RxSort")
         self.geometry(f"{WINDOW_WIDTH}x{WINDOW_HEIGHT}+0+0")
@@ -329,7 +330,7 @@ class RxSortUI(ctk.CTk):
 
     def initialize_real_system(self):
         try:
-            self.controller = RxSortController()
+            self.controller = RxSortController(supervised_demo=self.supervised_demo)
             self.controller.initialize(self.controller_startup_progress)
             self.after(0, self.show_home_screen)
 
@@ -395,7 +396,7 @@ class RxSortUI(ctk.CTk):
 
         retry = ctk.CTkButton(
             card,
-            text="RETRY STARTUP",
+            text="EXIT AND INSPECT" if self.supervised_demo else "RETRY STARTUP",
             width=170,
             height=42,
             corner_radius=10,
@@ -406,6 +407,9 @@ class RxSortUI(ctk.CTk):
         retry.pack()
 
     def retry_real_system(self):
+        if self.supervised_demo:
+            self.on_close()
+            return
         if self.controller is not None:
             try:
                 self.controller.shutdown(suppress_errors=True)
@@ -529,7 +533,7 @@ class RxSortUI(ctk.CTk):
         self.clear_screen()
         self.create_header(
             "Medication Identification & Sorting",
-            "SYSTEM READY",
+            "SUPERVISED DEMO" if self.supervised_demo else "MOTOR-FREE VALIDATION",
         )
 
         hero = ctk.CTkFrame(
@@ -585,7 +589,7 @@ class RxSortUI(ctk.CTk):
 
         start_button = ctk.CTkButton(
             hero,
-            text="START SORTING",
+            text="START SORTING" if self.supervised_demo else "START SCAN",
             width=260,
             height=53,
             corner_radius=12,
@@ -875,8 +879,11 @@ class RxSortUI(ctk.CTk):
                 raise RxSortHardwareError(f"Unexpected decision: {decision}")
             pill_id = result["pill_id"]
             pill = self.controller.get_pill_info(pill_id, result.get("label", ""))
-            self.after(0, lambda p=pill, r=result: self.show_validation_result(
-                "Identification candidate", f"{p['name']}  ({r['confidence']:.1%})\nRemove specimen manually. No motor movement or bin count."))
+            if self.supervised_demo:
+                self.after(0, lambda p=pill, r=result: self.show_demo_confirmation(p, r))
+            else:
+                self.after(0, lambda p=pill, r=result: self.show_validation_result(
+                    "Identification candidate", f"{p['name']}  ({r['confidence']:.1%})\nRemove specimen manually. No motor movement or bin count."))
 
         except Exception as error:
             self.after(
@@ -890,10 +897,83 @@ class RxSortUI(ctk.CTk):
     def show_validation_result(self, title, message):
         self.scan_animation_running = False
         self.clear_screen()
-        self.create_header("Validation", "MOTORS DISABLED")
+        self.create_header("Validation", "NO MOVEMENT")
         ctk.CTkLabel(self, text=title, font=("Arial", 24, "bold")).pack(pady=25)
         ctk.CTkLabel(self, text=message, wraplength=650, font=("Arial", 16)).pack(pady=20)
-        ctk.CTkButton(self, text="RETURN HOME", command=self.show_home_screen).pack(pady=20)
+        ctk.CTkButton(self, text="RESCAN", command=self.show_insert_screen).pack(pady=10)
+        ctk.CTkButton(self, text="RETURN HOME", command=self.show_home_screen).pack(pady=10)
+
+
+    def show_demo_confirmation(self, pill, result):
+        self.scan_animation_running = False
+        self.clear_screen()
+        self.create_header("Identification candidate", "SUPERVISED DEMO")
+        label = result["label"]
+        bin_number = DEMO_BIN_BY_ID[result["pill_id"]]
+        ctk.CTkLabel(self, text=label, wraplength=760, font=("Arial", 23, "bold")).pack(pady=(15, 5))
+        ctk.CTkLabel(self, text=f"Top: {result['top']['confidence']:.1%}  |  Bottom: {result['bottom']['confidence']:.1%}  |  Bin {bin_number}").pack(pady=5)
+        ctk.CTkLabel(self, text="Select the known specimen from its labeled source. Keep hands clear.\nDedicated test specimens only; never consume sorted pills.", wraplength=760).pack(pady=5)
+        choices = [x for x in LABEL_TO_PILL_ID if x != EMPTY]
+        selection = ctk.StringVar(value="Select known specimen")
+        ctk.CTkOptionMenu(self, values=choices, variable=selection, width=460).pack(pady=8)
+        def confirm():
+            if selection.get() != label:
+                self.controller.cancel_candidate()
+                self.show_validation_result("Manual review required", "Known specimen and AI candidate do not match. Remove or reposition and rescan.")
+                return
+            self.clear_screen()
+            self.create_header("Positioning carousel", "SUPERVISED DEMO")
+            ctk.CTkLabel(self, text=f"Moving to bin {bin_number}. Keep clear.").pack(pady=30)
+            self._demo_worker(lambda: self.controller.position_demo_bin(label),
+                              lambda _: self.show_demo_alignment(pill, result, bin_number))
+        ctk.CTkButton(self, text="CONFIRM & POSITION", command=confirm).pack(pady=7)
+        def cancel():
+            self.controller.cancel_candidate()
+            self.show_insert_screen()
+        ctk.CTkButton(self, text="CANCEL / RESCAN", command=cancel).pack(pady=7)
+
+    def _demo_worker(self, action, success):
+        def work():
+            try:
+                value = action()
+                self.after(0, lambda v=value: success(v))
+            except Exception as exc:
+                self.controller.stop_demo()
+                self.after(0, lambda e=exc: self.show_system_error_screen(
+                    "Demonstration stopped", str(e) + "\nIsolate motor power and inspect before restarting."))
+        self._hardware_worker = threading.Thread(target=work, daemon=True)
+        self._hardware_worker.start()
+
+    def show_demo_alignment(self, pill, result, bin_number):
+        self.clear_screen()
+        self.create_header("Verify carousel alignment", "SUPERVISED DEMO")
+        ctk.CTkLabel(self, text=f"Destination: bin {bin_number}", font=("Arial", 25, "bold")).pack(pady=20)
+        ctk.CTkLabel(self, text="Visually verify the correct bin is aligned, the specimen is still in the chamber,\nand the mechanism is clear. Do not reach into powered machinery.", wraplength=760).pack(pady=12)
+        def push():
+            self.show_sorting_screen(pill, bin_number, auto_complete=False)
+            self._demo_worker(self.controller.push_demo_specimen,
+                              lambda _: self.show_demo_drop(pill, result, bin_number))
+        ctk.CTkButton(self, text="ALIGNED — PUSH SPECIMEN", command=push).pack(pady=12)
+        ctk.CTkButton(self, text="NOT ALIGNED — STOP", command=self.stop_supervised_demo).pack(pady=6)
+
+    def stop_supervised_demo(self):
+        self.controller.stop_demo()
+        self.show_system_error_screen("Demonstration stopped", "Isolate motor power. Inspect the mechanism, empty bins and align bin 1 before restarting.")
+
+    def show_demo_drop(self, pill, result, bin_number):
+        self.clear_screen()
+        self.create_header("Verify specimen delivery", "SUPERVISED DEMO")
+        ctk.CTkLabel(self, text=f"Did the specimen reach bin {bin_number}?", font=("Arial", 24, "bold")).pack(pady=25)
+        ctk.CTkLabel(self, text="Confirm actual delivery and full pusher retraction visually.").pack(pady=15)
+        def finish():
+            self.controller.confirm_demo_drop()
+            pill_id = result["pill_id"]
+            pill_bin_assignments[pill_id] = bin_number
+            self.current_pill_id = pill_id
+            add_pill_to_bin(bin_number, pill_id, pill)
+            self.show_success_screen(pill, bin_number)
+        ctk.CTkButton(self, text="CONFIRM DROP & RETRACTION", command=finish).pack(pady=12)
+        ctk.CTkButton(self, text="NOT VERIFIED — STOP", command=self.stop_supervised_demo).pack(pady=7)
 
     def real_scan_progress(self, value, message):
         self.after(
@@ -1102,7 +1182,7 @@ class RxSortUI(ctk.CTk):
         self.clear_screen()
         self.create_header(
             "Sort Complete",
-            "READY",
+            "OPERATOR VERIFIED" if self.supervised_demo else "READY",
         )
 
         card = ctk.CTkFrame(
