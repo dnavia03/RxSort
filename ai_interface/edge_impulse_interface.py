@@ -22,14 +22,13 @@ MODELS_FOLDER = PROJECT_ROOT / "models"
 
 TOP_MODEL_PATH = (
     MODELS_FOLDER
-    / "rxsort-pill-identification-(top)-linux-aarch64-v23-impulse-#1.eim"
+    / "rxsort-pill-identification-(top)-linux-aarch64-v26-impulse-#1.eim"
 )
 
 BOTTOM_MODEL_PATH = (
     MODELS_FOLDER
-    / "rxsort-pill-identification-(bottom)-linux-aarch64-v16-impulse-#1.eim"
+    / "rxsort-pill-identification-(bottom)-linux-aarch64-v19-impulse-#1.eim"
 )
-
 
 # ==========================================================
 # EDGE IMPULSE LABEL -> DATABASE PILL ID
@@ -56,6 +55,8 @@ LABEL_TO_PILL_ID = {
     "Mucinex": 7,
 
     "Hydrochlorothiazide & Losartan Potassium": 8,
+
+    "Prazosin Hydrochloride": 9,
 
     "Dexamethasone": 12,
 

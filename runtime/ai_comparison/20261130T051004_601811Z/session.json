@@ -1,0 +1,218 @@
+{
+  "mode": "both",
+  "camera_ids": {
+    "top": 0,
+    "bottom": 1
+  },
+  "focus": {
+    "top": 8.0,
+    "bottom": 9.0
+  },
+  "capture_size": [
+    1280,
+    720
+  ],
+  "lighting": {
+    "TOP_BRIGHTNESS": 0.25,
+    "BOTTOM_BRIGHTNESS": 0.0,
+    "SCAN_COLOR": [
+      255,
+      225,
+      140
+    ],
+    "delay_s": 3.0
+  },
+  "crop_settings": {
+    "TOP_CROP_X": 390,
+    "TOP_CROP_Y": 200,
+    "TOP_CROP_WIDTH": 500,
+    "TOP_CROP_HEIGHT": 500,
+    "BOTTOM_CROP_X": 340,
+    "BOTTOM_CROP_Y": 220,
+    "BOTTOM_CROP_WIDTH": 500,
+    "BOTTOM_CROP_HEIGHT": 500
+  },
+  "models": {
+    "original_top": {
+      "file": "rxsort-pill-identification-(top)-linux-aarch64-v28-impulse-#1.eim",
+      "sha256": "c271eaf1a5903d952e05d0525b052427821811f203be18ca172460921c35834d",
+      "labels": [
+        "Amlodipine Besylate & Benazepril Hydrochloride",
+        "Benadryl Allergy Ultratab Diphenhydramine",
+        "Fexofenadine Hydrochloride",
+        "Labetalol Hydrochloride",
+        "Nothing",
+        "Prazosin Hydrochloride"
+      ],
+      "model_parameters": {
+        "axis_count": 1,
+        "configurable_parameters": [],
+        "frequency": 0,
+        "has_anomaly": 0,
+        "has_object_tracking": false,
+        "has_performance_calibration": false,
+        "image_channel_count": 3,
+        "image_input_frames": 1,
+        "image_input_height": 224,
+        "image_input_width": 224,
+        "image_resize_mode": "fit-longest",
+        "inferencing_engine": 4,
+        "input_features_count": 50176,
+        "interval_ms": 1,
+        "label_count": 6,
+        "labels": [
+          "Amlodipine Besylate & Benazepril Hydrochloride",
+          "Benadryl Allergy Ultratab Diphenhydramine",
+          "Fexofenadine Hydrochloride",
+          "Labetalol Hydrochloride",
+          "Nothing",
+          "Prazosin Hydrochloride"
+        ],
+        "model_type": "classification",
+        "sensor": 3,
+        "slice_size": 12544,
+        "thresholds": [],
+        "use_continuous_mode": false,
+        "vlm_model_download_url": "",
+        "vlm_server_url": ""
+      }
+    },
+    "original_bottom": {
+      "file": "rxsort-pill-identification-(bottom)-linux-aarch64-v21-impulse-#1.eim",
+      "sha256": "73acaa91cc29e17206bdee772b0483705b76380968ed08864950c91b3d64ccb1",
+      "labels": [
+        "Amlodipine Besylate & Benazepril Hydrochloride",
+        "Benadryl Allergy Ultratab Diphenhydramine",
+        "Fexofenadine Hydrochloride",
+        "Labetalol Hydrochloride",
+        "Nothing",
+        "Prazosin Hydrochloride"
+      ],
+      "model_parameters": {
+        "axis_count": 1,
+        "configurable_parameters": [],
+        "frequency": 0,
+        "has_anomaly": 0,
+        "has_object_tracking": false,
+        "has_performance_calibration": false,
+        "image_channel_count": 3,
+        "image_input_frames": 1,
+        "image_input_height": 224,
+        "image_input_width": 224,
+        "image_resize_mode": "fit-shortest",
+        "inferencing_engine": 4,
+        "input_features_count": 50176,
+        "interval_ms": 1,
+        "label_count": 6,
+        "labels": [
+          "Amlodipine Besylate & Benazepril Hydrochloride",
+          "Benadryl Allergy Ultratab Diphenhydramine",
+          "Fexofenadine Hydrochloride",
+          "Labetalol Hydrochloride",
+          "Nothing",
+          "Prazosin Hydrochloride"
+        ],
+        "model_type": "classification",
+        "sensor": 3,
+        "slice_size": 12544,
+        "thresholds": [],
+        "use_continuous_mode": false,
+        "vlm_model_download_url": "",
+        "vlm_server_url": ""
+      }
+    },
+    "custom_top": {
+      "file": "rxsort-pill-identification-(top)-(custom-ml)-linux-aarch64-v3-impulse-#1.eim",
+      "sha256": "2a7168468ea898cf02e19f416bf63d47b86ad83cc1a5ff57b2c62f14d967701a",
+      "labels": [
+        "Amlodipine Besylate & Benazepril Hydrochloride",
+        "Benadryl Allergy Ultratab Diphenhydramine",
+        "Fexofenadine Hydrochloride",
+        "Labetalol Hydrochloride",
+        "Nothing",
+        "Prazosin Hydrochloride"
+      ],
+      "model_parameters": {
+        "axis_count": 1,
+        "configurable_parameters": [],
+        "frequency": 0,
+        "has_anomaly": 0,
+        "has_object_tracking": false,
+        "has_performance_calibration": false,
+        "image_channel_count": 3,
+        "image_input_frames": 1,
+        "image_input_height": 224,
+        "image_input_width": 224,
+        "image_resize_mode": "fit-shortest",
+        "inferencing_engine": 4,
+        "input_features_count": 50176,
+        "interval_ms": 1,
+        "label_count": 6,
+        "labels": [
+          "Amlodipine Besylate & Benazepril Hydrochloride",
+          "Benadryl Allergy Ultratab Diphenhydramine",
+          "Fexofenadine Hydrochloride",
+          "Labetalol Hydrochloride",
+          "Nothing",
+          "Prazosin Hydrochloride"
+        ],
+        "model_type": "classification",
+        "sensor": 3,
+        "slice_size": 12544,
+        "thresholds": [],
+        "use_continuous_mode": false,
+        "vlm_model_download_url": "",
+        "vlm_server_url": ""
+      }
+    },
+    "custom_bottom": {
+      "file": "rxsort-pill-identification-(bottom)-(custom-ml)-linux-aarch64-v3-impulse-#1.eim",
+      "sha256": "a1e8217ab6ae0a96da7edd0d5459bcf4c7cd6080f520e14c1b11f976febb6114",
+      "labels": [
+        "Amlodipine Besylate & Benazepril Hydrochloride",
+        "Benadryl Allergy Ultratab Diphenhydramine",
+        "Fexofenadine Hydrochloride",
+        "Labetalol Hydrochloride",
+        "Nothing",
+        "Prazosin Hydrochloride"
+      ],
+      "model_parameters": {
+        "axis_count": 1,
+        "configurable_parameters": [],
+        "frequency": 0,
+        "has_anomaly": 0,
+        "has_object_tracking": false,
+        "has_performance_calibration": false,
+        "image_channel_count": 3,
+        "image_input_frames": 1,
+        "image_input_height": 224,
+        "image_input_width": 224,
+        "image_resize_mode": "fit-shortest",
+        "inferencing_engine": 4,
+        "input_features_count": 50176,
+        "interval_ms": 1,
+        "label_count": 6,
+        "labels": [
+          "Amlodipine Besylate & Benazepril Hydrochloride",
+          "Benadryl Allergy Ultratab Diphenhydramine",
+          "Fexofenadine Hydrochloride",
+          "Labetalol Hydrochloride",
+          "Nothing",
+          "Prazosin Hydrochloride"
+        ],
+        "model_type": "classification",
+        "sensor": 3,
+        "slice_size": 12544,
+        "thresholds": [],
+        "use_continuous_mode": false,
+        "vlm_model_download_url": "",
+        "vlm_server_url": ""
+      }
+    }
+  },
+  "test_only": true,
+  "rules": {
+    "strict": "both >=80%, agreement",
+    "adaptive": "top >=90% overrides bottom for nonempty, otherwise match top >=60% and bottom >=80%; empty both >=80%"
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "original": {
+    "verified_trials": 26,
+    "unverified_trials": 2,
+    "outcomes": {
+      "EMPTY_REJECTED": 3,
+      "CORRECT_SORT": 9,
+      "KNOWN_REJECTED": 8,
+      "FALSE_ACCEPT": 6
+    },
+    "per_actual_label": {
+      "Nothing": {
+        "EMPTY_REJECTED": 3
+      },
+      "Advil": {
+        "CORRECT_SORT": 4,
+        "KNOWN_REJECTED": 1
+      },
+      "Benadryl Allergy Ultratab Diphenhydramine": {
+        "FALSE_ACCEPT": 1,
+        "KNOWN_REJECTED": 3
+      },
+      "Fexofenadine Hydrochloride": {
+        "CORRECT_SORT": 5
+      },
+      "Labetalol Hydrochloride": {
+        "KNOWN_REJECTED": 4
+      },
+      "Acetaminophen Guaifenesin": {
+        "FALSE_ACCEPT": 5
+      }
+    },
+    "top": {
+      "correct": 16,
+      "incorrect": 10,
+      "errors": 0
+    },
+    "bottom": {
+      "correct": 10,
+      "incorrect": 16,
+      "errors": 0
+    }
+  },
+  "custom": {
+    "verified_trials": 26,
+    "unverified_trials": 2,
+    "outcomes": {
+      "EMPTY_REJECTED": 3,
+      "CORRECT_SORT": 6,
+      "KNOWN_REJECTED": 17
+    },
+    "per_actual_label": {
+      "Nothing": {
+        "EMPTY_REJECTED": 3
+      },
+      "Advil": {
+        "CORRECT_SORT": 4,
+        "KNOWN_REJECTED": 1
+      },
+      "Benadryl Allergy Ultratab Diphenhydramine": {
+        "KNOWN_REJECTED": 4
+      },
+      "Fexofenadine Hydrochloride": {
+        "KNOWN_REJECTED": 3,
+        "CORRECT_SORT": 2
+      },
+      "Labetalol Hydrochloride": {
+        "KNOWN_REJECTED": 4
+      },
+      "Acetaminophen Guaifenesin": {
+        "KNOWN_REJECTED": 5
+      }
+    },
+    "top": {
+      "correct": 22,
+      "incorrect": 4,
+      "errors": 0
+    },
+    "bottom": {
+      "correct": 15,
+      "incorrect": 11,
+      "errors": 0
+    }
+  }
+}

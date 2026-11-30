@@ -1,0 +1,207 @@
+{
+  "id": "0028",
+  "timestamp_utc": "2026-11-29T23:00:55.163437+00:00",
+  "truth_initial": {
+    "label": "Acetaminophen Guaifenesin",
+    "kind": "supported"
+  },
+  "truth": {
+    "label": "Acetaminophen Guaifenesin",
+    "kind": "supported"
+  },
+  "verified": true,
+  "specimen_id": "",
+  "notes": "",
+  "images": {
+    "top_raw": "images/0028/top_raw.jpg",
+    "bottom_raw": "images/0028/bottom_raw.jpg",
+    "top_cropped": "images/0028/top_cropped.jpg",
+    "bottom_cropped": "images/0028/bottom_cropped.jpg"
+  },
+  "pairs": {
+    "custom": {
+      "top": {
+        "status": "ok",
+        "model": "rxsort-pill-identification-(top)-(custom-ml)-linux-aarch64-v1-impulse-#1.eim",
+        "model_load_ms": 107.429,
+        "model_labels": [
+          "Acetaminophen Guaifenesin",
+          "Advil",
+          "Benadryl Allergy Ultratab Diphenhydramine",
+          "Fexofenadine Hydrochloride",
+          "Labetalol Hydrochloride",
+          "Nothing"
+        ],
+        "preprocess_ms": 20.765,
+        "classify_wall_ms": 24.838,
+        "label": "Acetaminophen Guaifenesin",
+        "raw_label": "Acetaminophen Guaifenesin",
+        "confidence": 0.9897311329841614,
+        "scores": {
+          "Acetaminophen Guaifenesin": 0.9897311329841614,
+          "Advil": 5.979031266178936e-05,
+          "Benadryl Allergy Ultratab Diphenhydramine": 0.009543828666210175,
+          "Fexofenadine Hydrochloride": 0.0004056600737385452,
+          "Labetalol Hydrochloride": 0.0002209674712503329,
+          "Nothing": 3.8558751839445904e-05
+        },
+        "sdk_timing": {
+          "anomaly": 0,
+          "classification": 29,
+          "dsp": 0,
+          "json": 0,
+          "msg_handler": 40,
+          "stdin": 10
+        },
+        "sdk_image_size": [
+          224,
+          224
+        ],
+        "sdk_image": "images/0028/custom_top_sdk.jpg"
+      },
+      "bottom": {
+        "status": "ok",
+        "model": "rxsort-pill-identification-(bottom)-(custom-ml)-linux-aarch64-v1-impulse-#1.eim",
+        "model_load_ms": 101.391,
+        "model_labels": [
+          "Acetaminophen Guaifenesin",
+          "Advil",
+          "Benadryl Allergy Ultratab Diphenhydramine",
+          "Fexofenadine Hydrochloride",
+          "Labetalol Hydrochloride",
+          "Nothing"
+        ],
+        "preprocess_ms": 18.399,
+        "classify_wall_ms": 23.875,
+        "label": "Fexofenadine Hydrochloride",
+        "raw_label": "Fexofenadine Hydrochloride",
+        "confidence": 0.5659474730491638,
+        "scores": {
+          "Acetaminophen Guaifenesin": 0.23388567566871643,
+          "Advil": 0.0015656702453270555,
+          "Benadryl Allergy Ultratab Diphenhydramine": 0.06626039743423462,
+          "Fexofenadine Hydrochloride": 0.5659474730491638,
+          "Labetalol Hydrochloride": 0.13233685493469238,
+          "Nothing": 3.944637683162e-06
+        },
+        "sdk_timing": {
+          "anomaly": 0,
+          "classification": 27,
+          "dsp": 0,
+          "json": 0,
+          "msg_handler": 37,
+          "stdin": 9
+        },
+        "sdk_image_size": [
+          224,
+          224
+        ],
+        "sdk_image": "images/0028/custom_bottom_sdk.jpg"
+      },
+      "decision": {
+        "action": "REJECT",
+        "reason": "Camera disagreement"
+      },
+      "assessment": {
+        "top_correct": true,
+        "bottom_correct": false,
+        "outcome": "KNOWN_REJECTED"
+      }
+    },
+    "original": {
+      "top": {
+        "status": "ok",
+        "model": "rxsort-pill-identification-(top)-linux-aarch64-v26-impulse-#1.eim",
+        "model_load_ms": 101.42,
+        "model_labels": [
+          "Acetaminophen Guaifenesin",
+          "Advil",
+          "Benadryl Allergy Ultratab Diphenhydramine",
+          "Fexofenadine Hydrochloride",
+          "Labetalol Hydrochloride",
+          "Nothing"
+        ],
+        "preprocess_ms": 18.646,
+        "classify_wall_ms": 22.172,
+        "label": "Fexofenadine Hydrochloride",
+        "raw_label": "Fexofenadine Hydrochloride",
+        "confidence": 0.999991774559021,
+        "scores": {
+          "Acetaminophen Guaifenesin": 3.5982691315439297e-06,
+          "Advil": 2.0772508604709194e-13,
+          "Benadryl Allergy Ultratab Diphenhydramine": 4.675542641052743e-06,
+          "Fexofenadine Hydrochloride": 0.999991774559021,
+          "Labetalol Hydrochloride": 4.122737429224088e-10,
+          "Nothing": 7.538967400543483e-20
+        },
+        "sdk_timing": {
+          "anomaly": 0,
+          "classification": 28,
+          "dsp": 0,
+          "json": 0,
+          "msg_handler": 37,
+          "stdin": 10
+        },
+        "sdk_image_size": [
+          224,
+          224
+        ],
+        "sdk_image": "images/0028/original_top_sdk.jpg"
+      },
+      "bottom": {
+        "status": "ok",
+        "model": "rxsort-pill-identification-(bottom)-linux-aarch64-v19-impulse-#1.eim",
+        "model_load_ms": 101.419,
+        "model_labels": [
+          "Acetaminophen Guaifenesin",
+          "Advil",
+          "Benadryl Allergy Ultratab Diphenhydramine",
+          "Fexofenadine Hydrochloride",
+          "Labetalol Hydrochloride",
+          "Nothing"
+        ],
+        "preprocess_ms": 18.893,
+        "classify_wall_ms": 24.095,
+        "label": "Fexofenadine Hydrochloride",
+        "raw_label": "Fexofenadine Hydrochloride",
+        "confidence": 0.9999992847442627,
+        "scores": {
+          "Acetaminophen Guaifenesin": 1.0557105412090095e-07,
+          "Advil": 5.193228389543947e-07,
+          "Benadryl Allergy Ultratab Diphenhydramine": 7.912006338983701e-08,
+          "Fexofenadine Hydrochloride": 0.9999992847442627,
+          "Labetalol Hydrochloride": 1.256750592482092e-09,
+          "Nothing": 2.41216682006972e-18
+        },
+        "sdk_timing": {
+          "anomaly": 0,
+          "classification": 25,
+          "dsp": 0,
+          "json": 0,
+          "msg_handler": 43,
+          "stdin": 11
+        },
+        "sdk_image_size": [
+          224,
+          224
+        ],
+        "sdk_image": "images/0028/original_bottom_sdk.jpg"
+      },
+      "decision": {
+        "action": "SORT",
+        "label": "Fexofenadine Hydrochloride",
+        "confidence": 0.9999955296516418
+      },
+      "assessment": {
+        "top_correct": false,
+        "bottom_correct": false,
+        "outcome": "FALSE_ACCEPT"
+      }
+    }
+  },
+  "capture_ms": 3277.006,
+  "model_order": [
+    "custom",
+    "original"
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "started_utc": "2026-11-28T19:50:42.281899+00:00",
+  "mode": "both",
+  "threshold": 0.8,
+  "camera_ids": {
+    "top": 1,
+    "bottom": 0
+  },
+  "focus": {
+    "top": 8.0,
+    "bottom": 9.0
+  },
+  "lighting_delay_s": 3.0,
+  "lighting": {
+    "SCAN_COLOR": [
+      255,
+      225,
+      140
+    ],
+    "TOP_BRIGHTNESS": 0.25,
+    "BOTTOM_BRIGHTNESS": 0.5
+  },
+  "crop_settings": {
+    "TOP_CROP_X": 390,
+    "TOP_CROP_Y": 200,
+    "TOP_CROP_WIDTH": 500,
+    "TOP_CROP_HEIGHT": 500,
+    "BOTTOM_CROP_X": 440,
+    "BOTTOM_CROP_Y": 320,
+    "BOTTOM_CROP_WIDTH": 500,
+    "BOTTOM_CROP_HEIGHT": 500
+  },
+  "source_hashes": {
+    "dual_camera_test.py": "6978cfccf67a9351efea504c96674a33db1ec0a01395d1c3b0316fdf0de905a2",
+    "crop_settings.py": "96ab243e410c24d08ce2aa967b0ee35e209580120b83bf2a750a27d8998f66f7",
+    "lighting.py": "34eb8ab1c39a56f37199d553e460263fe26bac3158b0f660cbd12e916191b104"
+  },
+  "models": {
+    "original": {
+      "top": {
+        "filename": "rxsort-pill-identification-(top)-linux-aarch64-v26-impulse-#1.eim",
+        "sha256": "f0f7b7309ec4dd0a1ecec9bba837b34d4c2b28af1cf7639a622157f514402cbc"
+      },
+      "bottom": {
+        "filename": "rxsort-pill-identification-(bottom)-linux-aarch64-v19-impulse-#1.eim",
+        "sha256": "465a7e93a783e6d3fda610902f379cd335eb1b52a7d352e716ad99110fbf594d"
+      }
+    },
+    "custom": {
+      "top": {
+        "filename": "rxsort-pill-identification-(top)-(custom-ml)-linux-aarch64-v1-impulse-#1.eim",
+        "sha256": "c4be7985f25534b97957377e85aca0fecf4e5e9407334f4ebb9f163ac6e302ef"
+      },
+      "bottom": {
+        "filename": "rxsort-pill-identification-(bottom)-(custom-ml)-linux-aarch64-v1-impulse-#1.eim",
+        "sha256": "d71dd24cb5b74232340f7b131316123584ee574bdfbc2fa63161c4b094095586"
+      }
+    }
+  },
+  "fusion": "Test-only: same supported label and both scores >= threshold; empty also requires both scores >= threshold. No movement.",
+  "confidence_units": "0 to 1",
+  "sdk_timing_units": "ms as reported by SDK",
+  "ended_utc": "2026-11-28T20:34:58.558889+00:00",
+  "completed_trial_records": 120
+}

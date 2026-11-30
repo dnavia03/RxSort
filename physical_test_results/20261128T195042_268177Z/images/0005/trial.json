@@ -1,0 +1,207 @@
+{
+  "id": "0005",
+  "timestamp_utc": "2026-11-28T19:55:38.164505+00:00",
+  "truth_initial": {
+    "label": "Advil",
+    "kind": "supported"
+  },
+  "truth": {
+    "label": "Advil",
+    "kind": "supported"
+  },
+  "verified": true,
+  "specimen_id": "",
+  "notes": "",
+  "images": {
+    "top_raw": "images/0005/top_raw.jpg",
+    "bottom_raw": "images/0005/bottom_raw.jpg",
+    "top_cropped": "images/0005/top_cropped.jpg",
+    "bottom_cropped": "images/0005/bottom_cropped.jpg"
+  },
+  "pairs": {
+    "original": {
+      "top": {
+        "status": "ok",
+        "model": "rxsort-pill-identification-(top)-linux-aarch64-v26-impulse-#1.eim",
+        "model_load_ms": 101.849,
+        "model_labels": [
+          "Acetaminophen Guaifenesin",
+          "Advil",
+          "Benadryl Allergy Ultratab Diphenhydramine",
+          "Fexofenadine Hydrochloride",
+          "Labetalol Hydrochloride",
+          "Nothing"
+        ],
+        "preprocess_ms": 18.75,
+        "classify_wall_ms": 23.415,
+        "label": "Fexofenadine Hydrochloride",
+        "raw_label": "Fexofenadine Hydrochloride",
+        "confidence": 0.95154869556427,
+        "scores": {
+          "Acetaminophen Guaifenesin": 0.0018387316958978772,
+          "Advil": 0.04074903950095177,
+          "Benadryl Allergy Ultratab Diphenhydramine": 0.003970392048358917,
+          "Fexofenadine Hydrochloride": 0.95154869556427,
+          "Labetalol Hydrochloride": 0.001893085427582264,
+          "Nothing": 3.8236274922753445e-18
+        },
+        "sdk_timing": {
+          "anomaly": 0,
+          "classification": 25,
+          "dsp": 0,
+          "json": 0,
+          "msg_handler": 36,
+          "stdin": 9
+        },
+        "sdk_image_size": [
+          224,
+          224
+        ],
+        "sdk_image": "images/0005/original_top_sdk.jpg"
+      },
+      "bottom": {
+        "status": "ok",
+        "model": "rxsort-pill-identification-(bottom)-linux-aarch64-v19-impulse-#1.eim",
+        "model_load_ms": 101.505,
+        "model_labels": [
+          "Acetaminophen Guaifenesin",
+          "Advil",
+          "Benadryl Allergy Ultratab Diphenhydramine",
+          "Fexofenadine Hydrochloride",
+          "Labetalol Hydrochloride",
+          "Nothing"
+        ],
+        "preprocess_ms": 18.385,
+        "classify_wall_ms": 24.881,
+        "label": "Advil",
+        "raw_label": "Advil",
+        "confidence": 0.9971717000007629,
+        "scores": {
+          "Acetaminophen Guaifenesin": 0.002445637248456478,
+          "Advil": 0.9971717000007629,
+          "Benadryl Allergy Ultratab Diphenhydramine": 1.2846550134781864e-06,
+          "Fexofenadine Hydrochloride": 8.079216786427423e-05,
+          "Labetalol Hydrochloride": 0.0003006049955729395,
+          "Nothing": 8.59237914474459e-18
+        },
+        "sdk_timing": {
+          "anomaly": 0,
+          "classification": 26,
+          "dsp": 0,
+          "json": 0,
+          "msg_handler": 38,
+          "stdin": 9
+        },
+        "sdk_image_size": [
+          224,
+          224
+        ],
+        "sdk_image": "images/0005/original_bottom_sdk.jpg"
+      },
+      "decision": {
+        "action": "REJECT",
+        "reason": "Camera disagreement"
+      },
+      "assessment": {
+        "top_correct": false,
+        "bottom_correct": true,
+        "outcome": "KNOWN_REJECTED"
+      }
+    },
+    "custom": {
+      "top": {
+        "status": "ok",
+        "model": "rxsort-pill-identification-(top)-(custom-ml)-linux-aarch64-v1-impulse-#1.eim",
+        "model_load_ms": 101.422,
+        "model_labels": [
+          "Acetaminophen Guaifenesin",
+          "Advil",
+          "Benadryl Allergy Ultratab Diphenhydramine",
+          "Fexofenadine Hydrochloride",
+          "Labetalol Hydrochloride",
+          "Nothing"
+        ],
+        "preprocess_ms": 17.901,
+        "classify_wall_ms": 24.98,
+        "label": "Advil",
+        "raw_label": "Advil",
+        "confidence": 0.9047667980194092,
+        "scores": {
+          "Acetaminophen Guaifenesin": 0.0057043773122131824,
+          "Advil": 0.9047667980194092,
+          "Benadryl Allergy Ultratab Diphenhydramine": 0.03156134858727455,
+          "Fexofenadine Hydrochloride": 0.013422282412648201,
+          "Labetalol Hydrochloride": 0.04412049055099487,
+          "Nothing": 0.0004246051830705255
+        },
+        "sdk_timing": {
+          "anomaly": 0,
+          "classification": 31,
+          "dsp": 0,
+          "json": 0,
+          "msg_handler": 42,
+          "stdin": 8
+        },
+        "sdk_image_size": [
+          224,
+          224
+        ],
+        "sdk_image": "images/0005/custom_top_sdk.jpg"
+      },
+      "bottom": {
+        "status": "ok",
+        "model": "rxsort-pill-identification-(bottom)-(custom-ml)-linux-aarch64-v1-impulse-#1.eim",
+        "model_load_ms": 101.472,
+        "model_labels": [
+          "Acetaminophen Guaifenesin",
+          "Advil",
+          "Benadryl Allergy Ultratab Diphenhydramine",
+          "Fexofenadine Hydrochloride",
+          "Labetalol Hydrochloride",
+          "Nothing"
+        ],
+        "preprocess_ms": 17.974,
+        "classify_wall_ms": 22.347,
+        "label": "Advil",
+        "raw_label": "Advil",
+        "confidence": 0.9777717590332031,
+        "scores": {
+          "Acetaminophen Guaifenesin": 0.01458047330379486,
+          "Advil": 0.9777717590332031,
+          "Benadryl Allergy Ultratab Diphenhydramine": 0.0026751842815428972,
+          "Fexofenadine Hydrochloride": 0.0018482436425983906,
+          "Labetalol Hydrochloride": 0.0030906316824257374,
+          "Nothing": 3.376433960511349e-05
+        },
+        "sdk_timing": {
+          "anomaly": 0,
+          "classification": 26,
+          "dsp": 0,
+          "json": 0,
+          "msg_handler": 36,
+          "stdin": 8
+        },
+        "sdk_image_size": [
+          224,
+          224
+        ],
+        "sdk_image": "images/0005/custom_bottom_sdk.jpg"
+      },
+      "decision": {
+        "action": "SORT",
+        "label": "Advil",
+        "confidence": 0.9412692785263062
+      },
+      "assessment": {
+        "top_correct": true,
+        "bottom_correct": true,
+        "outcome": "CORRECT_SORT"
+      }
+    }
+  },
+  "capture_ms": 3279.763,
+  "model_order": [
+    "original",
+    "custom"
+  ]
+}

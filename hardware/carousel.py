@@ -13,7 +13,7 @@ ENABLE_PIN = 4
 TOTAL_BINS = 10
 
 # Measured during testingq
-STEPS_PER_BIN = 152
+STEPS_PER_BIN = 39
 
 # Working motor speed from test_carousel.py
 STEP_DELAY = 0.004
