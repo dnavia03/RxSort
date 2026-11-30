@@ -60,15 +60,11 @@ def run_unsupervised_cycle(scan, rotate, push, assignments, stop_requested, prog
     if stop_requested():
         return fault("Stopped after positioning. No push issued. Isolate power and inspect before restarting.")
     push()
-    # Never repeat a push automatically. Verify chamber with up to three
-    # fresh captures. This cannot prove physical delivery or retraction.
-    for attempt in range(1, 4):
-        progress(f"Checking chamber after transfer ({attempt}/3)...")
-        after = scan()
-        if after.get("decision") == "EMPTY":
-            assignments[pill_id] = target
-            return {"status": "COMPLETE", "message": "Motion commands completed; AI reports empty chamber. Physical bin delivery unverified.",
-                    "pill_id": pill_id, "label": second["label"], "bin": target,
-                    "confidence": min(first["confidence"], second["confidence"]),
-                    "delivery_verified": False}
-    return fault("Chamber not confidently empty after transfer. No further motion. Isolate power and inspect.")
+    if stop_requested():
+        return fault("Stopped after transfer command. Isolate power and inspect before restarting.")
+    # Demonstration only: command completion is not delivery verification.
+    assignments[pill_id] = target
+    return {"status": "COMPLETE", "message": "Motion commands completed; chamber and physical bin delivery unverified.",
+            "pill_id": pill_id, "label": second["label"], "bin": target,
+            "confidence": min(first["confidence"], second["confidence"]),
+            "delivery_verified": False}
