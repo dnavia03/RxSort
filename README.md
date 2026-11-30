@@ -68,3 +68,29 @@ bash launch_rxsort.sh --supervised-demo
 Type READY after physical checks. Strict custom V3 agreement is used; nothing or review causes no movement. Select the known specimen independently of the candidate. Verify the destination bin is physically aligned before pressing PUSH, then confirm actual drop and retraction before the count increments. Stop on any uncertainty. Do not restart without emptying and realigning the carousel. New medication classes receive the lowest unused bin from 1–9; repeated specimens of the same medication reuse their assigned bin. Assignments and counts are committed only after operator-confirmed delivery and reset on restart; empty all bins before starting a new session. Bin 10 remains reserved but is not automatically actuated. The five-specimen reference catalog, including future image paths, is in `ui/pill_catalog.py`.
 
 Both CLI and UI discard a frame after LED stabilization and retry a grossly dark crop once. The provisional mean-brightness thresholds are not calibrated for presence or medication identification. Failed attempts remain in diagnostic folders. No automatic medication sorting is enabled.
+
+## Automatic guarded filming mode
+
+```bash
+bash launch_rxsort.sh --automatic-demo
+```
+
+Use the one-time READY preflight, empty bins and align bin 1, retract the
+pusher with power isolated, and verify guards and emergency power disconnect.
+Remain beside the system. Feed only one dedicated non-consumable specimen
+at a time through a guarded inlet. Press START AUTOMATIC DEMO once.
+No per-specimen manual confirmations: two consecutive strict matching
+classifications are required before commanding the bin and pusher. Nothing
+does not move motors; ambiguous scans pause; failed chamber-clear checks
+after a push latch a fault and never trigger another push. Stop requests
+are honored between safe stages, not an emergency stop. A physical power
+disconnect is required for emergencies. Use supervised mode if the system
+cannot be guarded or carousel alignment is unreliable.
+
+There is no sensor to verify physical carousel position, bin delivery or
+pusher retraction. Counts represent completed command cycles with an AI
+empty-chamber result, not verified physical inventory. Logs are in
+runtime/ui_scans/automatic_cycles.jsonl. Bin 10 stays reserved, but ambiguous
+specimens are not automatically ejected. Never use demonstration output for
+consumption or leave this prototype running unattended. The new mode does
+not control an upstream feeder; feed one specimen at a time.

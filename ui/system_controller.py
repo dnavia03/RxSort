@@ -10,12 +10,13 @@ from config import (ROOT, MODELS, FILES, DEFAULT_MODEL_PAIR, LABEL_TO_PILL_ID,
 from ai_interface.decision_logic import decision
 from ai_interface.edge_impulse_interface import open_model, classify
 from vision.camera import open_cameras, capture_pair, safe_call
+from ui.automatic_demo import run_automatic_cycle
 
 class RxSortHardwareError(RuntimeError):
     pass
 
 class RxSortController:
-    def __init__(self, confidence_threshold=CONFIDENCE_THRESHOLD, model_pair=DEFAULT_MODEL_PAIR, supervised_demo=False):
+    def __init__(self, confidence_threshold=CONFIDENCE_THRESHOLD, model_pair=DEFAULT_MODEL_PAIR, supervised_demo=False, automatic_demo=False):
         self.confidence_threshold = confidence_threshold
         self.model_pair = model_pair
         self.initialized = False
@@ -23,6 +24,7 @@ class RxSortController:
         self.stack = ExitStack()
         self.runs = ROOT / "runtime" / "ui_scans"
         self.supervised_demo = supervised_demo
+        self.automatic_demo = automatic_demo
         self.pending = None
         self.motion_fault = False
         self.phase = "idle"
@@ -44,7 +46,7 @@ class RxSortController:
                             for side in ("top", "bottom")}
             self._progress(progress_callback, 0.6, "Starting both cameras...")
             self.cameras = open_cameras(self.stack)
-            if self.supervised_demo:
+            if self.supervised_demo or self.automatic_demo:
                 from hardware import carousel, pusher
                 self.carousel, self.pusher = carousel, pusher
                 self.stack.callback(safe_call, carousel.shutdown_carousel)
@@ -55,16 +57,13 @@ class RxSortController:
                 if pusher.initialize_pusher() is False:
                     raise RxSortHardwareError("Pusher initialization failed")
             self.initialized = True
-            self._progress(progress_callback, 1.0, "Ready: supervised demonstration" if self.supervised_demo else "Ready: motor-free validation")
+            mode = "automatic demonstration" if self.automatic_demo else ("supervised demonstration" if self.supervised_demo else "motor-free validation")
+            self._progress(progress_callback, 1.0, f"Ready: {mode}")
         except Exception as exc:
             self.stack.close()
             raise RxSortHardwareError(str(exc)) from exc
 
-    def scan_and_identify(self, progress_callback=None):
-        if not self.initialized or self.busy or self.motion_fault or self.phase != "idle":
-            raise RxSortHardwareError("Controller is not ready")
-        self.pending = None
-        self.busy = True
+    def _scan_once(self, progress_callback=None):
         try:
             folder = self.runs / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ")
             self._progress(progress_callback, 0.15, "Capturing images...")
@@ -81,14 +80,52 @@ class RxSortController:
                       "confidence": min(top["confidence"], bottom["confidence"]),
                       "reason": result["reason"], "top": top, "bottom": bottom}
             (folder / "result.json").write_text(json.dumps(output, indent=2))
-            if self.supervised_demo and output["decision"] == "IDENTIFIED":
-                self.pending = output.copy()
             self._progress(progress_callback, 1.0, result["reason"])
             return output
         except CaptureQualityError as exc:
             return {"decision": "REVIEW", "reason": str(exc) + ". Reposition and rescan."}
         except Exception as exc:
             raise RxSortHardwareError(str(exc)) from exc
+
+    def scan_and_identify(self, progress_callback=None):
+        if self.automatic_demo:
+            raise RxSortHardwareError("Use automatic_cycle in automatic demo mode")
+        if not self.initialized or self.busy or self.motion_fault or self.phase != "idle":
+            raise RxSortHardwareError("Controller is not ready")
+        self.pending = None
+        self.busy = True
+        try:
+            output = self._scan_once(progress_callback)
+            if self.supervised_demo and output["decision"] == "IDENTIFIED":
+                self.pending = output.copy()
+            return output
+        finally:
+            self.busy = False
+
+    def automatic_cycle(self, stop_requested, progress_callback=None):
+        if not self.automatic_demo or not self.initialized or self.busy or self.motion_fault or self.phase != "idle":
+            raise RxSortHardwareError("Automatic demonstration not ready")
+        self.busy = True
+        try:
+            result = run_automatic_cycle(
+                scan=lambda: self._scan_once(),
+                rotate=self.carousel.rotate_to_bin,
+                push=self.pusher.push_cycle,
+                assignments=self.bin_assignments,
+                stop_requested=stop_requested,
+                progress=lambda msg: self._progress(progress_callback, 0, msg),
+            )
+            if result["status"] == "FAULT":
+                self.motion_fault = True
+            # Record actual command outcomes; no physical destination feedback.
+            log = self.runs / "automatic_cycles.jsonl"
+            log.parent.mkdir(parents=True, exist_ok=True)
+            with log.open("a") as f:
+                f.write(json.dumps({"timestamp": datetime.now(timezone.utc).isoformat(), **result}) + "\n")
+            return result
+        except BaseException:
+            self.motion_fault = True
+            raise
         finally:
             self.busy = False
 
