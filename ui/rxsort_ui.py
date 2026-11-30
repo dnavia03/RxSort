@@ -30,7 +30,9 @@ UI_SCALE = 1.20
 FULLSCREEN = True
 
 from ui.system_controller import RxSortController, RxSortHardwareError
-from config import REJECT_BIN, DEMO_BIN_BY_ID, LABEL_TO_PILL_ID, EMPTY
+from config import REJECT_BIN, LABEL_TO_PILL_ID, EMPTY
+from ui.pill_catalog import DEMO_PILLS
+from ui.bin_assignment import next_available_bin
 
 # Keep True while testing the UI without the real AI/hardware workflow.
 DEMO_MODE = False
@@ -70,114 +72,7 @@ CARD_BORDER = "#D8E3EA"
 # DEMO PILL INFORMATION
 # ==========================================================
 
-DEMO_PILLS = {
-    6: {
-        "name": "Fexofenadine Hydrochloride",
-        "strength": "180 mg",
-        "imprint": "L847",
-        "color": "Light Pink",
-        "shape": "Oblong",
-        "dosage_form": "Tablet",
-        "image": PILL_IMAGE_FOLDER / "Fexofenadine.png",
-        "description": (
-            "Fexofenadine is an antihistamine used to help relieve allergy "
-            "symptoms such as sneezing, runny nose, and itchy or watery eyes."
-        ),
-    },
-    7: {
-        "name": "Mucinex",
-        "strength": "600 mg",
-        "imprint": "Mucinex / 600",
-        "color": "Light Green / White",
-        "shape": "Oblong",
-        "dosage_form": "Extended-Release Tablet",
-        "image": PILL_IMAGE_FOLDER / "Mucinex.png",
-        "description": (
-            "Mucinex contains guaifenesin, an expectorant that helps loosen "
-            "mucus and relieve chest congestion."
-        ),
-    },
-    8: {
-        "name": "Hydrochlorothiazide & Losartan Potassium",
-        "strength": "",
-        "imprint": "F / 74",
-        "color": "White",
-        "shape": "Oval",
-        "dosage_form": "Tablet",
-        "image": PILL_IMAGE_FOLDER / "Hydrochlorothiazide.png",
-        "description": (
-            "This combination medication is used to help lower high blood "
-            "pressure by combining an angiotensin receptor blocker with a diuretic."
-        ),
-    },
-    13: {
-        "name": "Benadryl Allergy Ultratab Diphenhydramine",
-        "strength": "25 mg",
-        "imprint": "B / WL25",
-        "color": "Pink",
-        "shape": "Oblong",
-        "dosage_form": "Tablet",
-        "image": PILL_IMAGE_FOLDER / "Benadryl.png",
-        "description": (
-            "Diphenhydramine is an antihistamine commonly used for temporary "
-            "relief of allergy symptoms."
-        ),
-    },
-    15: {
-        "name": "Labetalol Hydrochloride",
-        "strength": "200 mg",
-        "imprint": "AC / 372",
-        "color": "White",
-        "shape": "Round",
-        "dosage_form": "Tablet",
-        "image": PILL_IMAGE_FOLDER / "Labetalol Hydrochloride.png",
-        "description": (
-            "Labetalol is a prescription medication used to help lower high "
-            "blood pressure by blocking certain effects of adrenaline on the "
-            "heart and blood vessels."
-        ),
-    },
-    16: {
-        "name": "Acetaminophen (Tylenol)",
-        "strength": "500 mg",
-        "imprint": "TYLENOL / 500",
-        "color": "Red",
-        "shape": "Oblong",
-        "dosage_form": "Tablet",
-        "image": PILL_IMAGE_FOLDER / "Tylenol.png",
-        "description": (
-            "Acetaminophen is commonly used to temporarily reduce fever and "
-            "relieve minor aches and pain."
-        ),
-    },
-    19: {
-        "name": "Advil",
-        "strength": "200 mg",
-        "imprint": "Advil",
-        "color": "Orange / Red",
-        "shape": "Round",
-        "dosage_form": "Tablet",
-        "image": PILL_IMAGE_FOLDER / "Advil.png",
-        "description": (
-            "Advil contains ibuprofen, a nonsteroidal anti-inflammatory drug "
-            "commonly used for temporary pain, inflammation, and fever relief."
-        ),
-    },
-    20: {
-        "name": "Loperamide HCl",
-        "strength": "2 mg",
-        "imprint": "44375",
-        "color": "Light Green",
-        "shape": "Oblong",
-        "dosage_form": "Tablet",
-        "image": PILL_IMAGE_FOLDER / "Loperamide HCl.png",
-        "description": (
-            "Loperamide is an anti-diarrheal medication used to slow intestinal "
-            "movement and help control symptoms of diarrhea."
-        ),
-    },
-}
-
+# Catalog lives in ui/pill_catalog.py for easy photo/metadata updates.
 
 # ==========================================================
 # BIN TRACKING
@@ -199,17 +94,10 @@ def add_pill_to_bin(bin_number, pill_id, pill):
 
 
 def get_bin_for_pill(pill_id):
-    if pill_id in pill_bin_assignments:
-        return pill_bin_assignments[pill_id]
-
-    used_bins = set(pill_bin_assignments.values())
-
-    for bin_number in range(1, REJECT_BIN):
-        if bin_number not in used_bins:
-            pill_bin_assignments[pill_id] = bin_number
-            return bin_number
-
-    return None
+    bin_number = next_available_bin(pill_id, pill_bin_assignments)
+    if bin_number is not None:
+        pill_bin_assignments[pill_id] = bin_number
+    return bin_number
 
 
 # ==========================================================
@@ -882,8 +770,7 @@ class RxSortUI(ctk.CTk):
             if self.supervised_demo:
                 self.after(0, lambda p=pill, r=result: self.show_demo_confirmation(p, r))
             else:
-                self.after(0, lambda p=pill, r=result: self.show_validation_result(
-                    "Identification candidate", f"{p['name']}  ({r['confidence']:.1%})\nRemove specimen manually. No motor movement or bin count."))
+                self.after(0, lambda p=pill, r=result: self.show_motor_free_candidate(p, r))
 
         except Exception as error:
             self.after(
@@ -904,12 +791,31 @@ class RxSortUI(ctk.CTk):
         ctk.CTkButton(self, text="RETURN HOME", command=self.show_home_screen).pack(pady=10)
 
 
+    def show_motor_free_candidate(self, pill, result):
+        self.scan_animation_running = False
+        self.current_pill = pill
+        self.current_pill_id = result["pill_id"]
+        self.current_bin = None
+        self.clear_screen()
+        self.create_header("Identification candidate", "MOTOR-FREE VALIDATION")
+        ctk.CTkLabel(self, text=pill["name"], wraplength=760, font=("Arial", 23, "bold")).pack(pady=(20, 6))
+        ctk.CTkLabel(self, text=f"{pill['strength']}  |  Top: {result['top']['confidence']:.1%}  |  Bottom: {result['bottom']['confidence']:.1%}").pack(pady=5)
+        ctk.CTkLabel(self, text="Reference catalog information only. Remove specimen manually.").pack(pady=8)
+        ctk.CTkButton(self, text="MORE INFO", command=lambda: self.show_more_info_screen(
+            back=lambda: self.show_motor_free_candidate(pill, result))).pack(pady=8)
+        ctk.CTkButton(self, text="SCAN NEXT", command=self.show_insert_screen).pack(pady=8)
+        ctk.CTkButton(self, text="DONE", command=self.show_home_screen).pack(pady=8)
+
     def show_demo_confirmation(self, pill, result):
         self.scan_animation_running = False
         self.clear_screen()
         self.create_header("Identification candidate", "SUPERVISED DEMO")
         label = result["label"]
-        bin_number = DEMO_BIN_BY_ID[result["pill_id"]]
+        bin_number = self.controller.preview_demo_bin(result["pill_id"])
+        if bin_number is None:
+            self.controller.cancel_candidate()
+            self.show_carousel_full_screen()
+            return
         ctk.CTkLabel(self, text=label, wraplength=760, font=("Arial", 23, "bold")).pack(pady=(15, 5))
         ctk.CTkLabel(self, text=f"Top: {result['top']['confidence']:.1%}  |  Bottom: {result['bottom']['confidence']:.1%}  |  Bin {bin_number}").pack(pady=5)
         ctk.CTkLabel(self, text="Select the known specimen from its labeled source. Keep hands clear.\nDedicated test specimens only; never consume sorted pills.", wraplength=760).pack(pady=5)
@@ -925,8 +831,14 @@ class RxSortUI(ctk.CTk):
             self.create_header("Positioning carousel", "SUPERVISED DEMO")
             ctk.CTkLabel(self, text=f"Moving to bin {bin_number}. Keep clear.").pack(pady=30)
             self._demo_worker(lambda: self.controller.position_demo_bin(label),
-                              lambda _: self.show_demo_alignment(pill, result, bin_number))
+                              lambda actual_bin: self.show_demo_alignment(pill, result, actual_bin))
         ctk.CTkButton(self, text="CONFIRM & POSITION", command=confirm).pack(pady=7)
+        def details():
+            self.current_pill = pill
+            self.current_pill_id = result["pill_id"]
+            self.current_bin = None
+            self.show_more_info_screen(back=lambda: self.show_demo_confirmation(pill, result))
+        ctk.CTkButton(self, text="MORE INFO", command=details).pack(pady=5)
         def cancel():
             self.controller.cancel_candidate()
             self.show_insert_screen()
@@ -966,7 +878,10 @@ class RxSortUI(ctk.CTk):
         ctk.CTkLabel(self, text=f"Did the specimen reach bin {bin_number}?", font=("Arial", 24, "bold")).pack(pady=25)
         ctk.CTkLabel(self, text="Confirm actual delivery and full pusher retraction visually.").pack(pady=15)
         def finish():
-            self.controller.confirm_demo_drop()
+            confirmed_bin = self.controller.confirm_demo_drop()
+            if confirmed_bin != bin_number:
+                self.stop_supervised_demo()
+                return
             pill_id = result["pill_id"]
             pill_bin_assignments[pill_id] = bin_number
             self.current_pill_id = pill_id
@@ -1302,7 +1217,7 @@ class RxSortUI(ctk.CTk):
     # MORE INFO SCREEN
     # ======================================================
 
-    def show_more_info_screen(self):
+    def show_more_info_screen(self, back=None):
         if self.current_pill is None:
             self.show_home_screen()
             return
@@ -1312,7 +1227,7 @@ class RxSortUI(ctk.CTk):
         self.clear_screen()
         self.create_header(
             "Medication Information",
-            f"BIN {self.current_bin}",
+            f"BIN {self.current_bin}" if self.current_bin is not None else "REFERENCE CATALOG",
         )
 
         card = ctk.CTkFrame(
@@ -1446,7 +1361,7 @@ class RxSortUI(ctk.CTk):
                 ("Color", pill["color"]),
                 ("Shape", pill["shape"]),
                 ("Form", pill["dosage_form"]),
-                ("Bin", str(self.current_bin)),
+                ("Bin", str(self.current_bin) if self.current_bin is not None else "Not assigned"),
             ]
         )
 
@@ -1512,10 +1427,10 @@ class RxSortUI(ctk.CTk):
             fg_color=BLUE,
             hover_color="#1189BC",
             font=("Arial", 11, "bold"),
-            command=lambda: self.show_success_screen(
+            command=back or (lambda: self.show_success_screen(
                 self.current_pill,
                 self.current_bin,
-            ),
+            )),
         )
         back_button.pack(anchor="e", pady=(0, 0))
 

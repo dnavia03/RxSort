@@ -2,11 +2,11 @@
 from contextlib import ExitStack
 from datetime import datetime, timezone
 import json
-from config import DEMO_BIN_BY_ID
+from ui.pill_catalog import DEMO_PILLS
+from ui.bin_assignment import next_available_bin
 from vision.camera import CaptureQualityError
 from config import (ROOT, MODELS, FILES, DEFAULT_MODEL_PAIR, LABEL_TO_PILL_ID,
                     PILL_IMAGE_FOLDER, CONFIDENCE_THRESHOLD)
-from database.database_manager import get_pill_record
 from ai_interface.decision_logic import decision
 from ai_interface.edge_impulse_interface import open_model, classify
 from vision.camera import open_cameras, capture_pair, safe_call
@@ -26,6 +26,8 @@ class RxSortController:
         self.pending = None
         self.motion_fault = False
         self.phase = "idle"
+        self.bin_assignments = {}
+        self.pending_delivery = None
 
     def initialize(self, progress_callback=None):
         if self.initialized:
@@ -95,6 +97,9 @@ class RxSortController:
             raise RxSortHardwareError("Cannot cancel during motion")
         self.pending = None
 
+    def preview_demo_bin(self, pill_id):
+        return next_available_bin(pill_id, self.bin_assignments)
+
     def position_demo_bin(self, verified_label):
         if not self.supervised_demo or not self.initialized or self.motion_fault or self.busy or self.phase != "idle":
             raise RxSortHardwareError("Demo movement is not enabled or ready")
@@ -102,12 +107,13 @@ class RxSortController:
         self.pending = None
         if not candidate or candidate["label"] != verified_label:
             raise RxSortHardwareError("Known specimen does not match AI candidate; rescan")
-        bin_number = DEMO_BIN_BY_ID.get(candidate["pill_id"])
+        bin_number = self.preview_demo_bin(candidate["pill_id"])
         if bin_number is None:
-            raise RxSortHardwareError("Specimen outside five-class demo")
+            raise RxSortHardwareError("No available medication bin or unsupported specimen")
         self.busy = True
         try:
             self.carousel.rotate_to_bin(bin_number)
+            self.pending_delivery = (candidate["pill_id"], bin_number)
             self.phase = "positioned"
             return bin_number
         except BaseException:
@@ -132,104 +138,23 @@ class RxSortController:
     def confirm_demo_drop(self):
         if self.phase != "awaiting_drop" or self.busy or self.motion_fault:
             raise RxSortHardwareError("No completed cycle to confirm")
+        if self.pending_delivery is None:
+            raise RxSortHardwareError("No pending delivery")
+        pill_id, bin_number = self.pending_delivery
+        self.bin_assignments[pill_id] = bin_number
+        self.pending_delivery = None
         self.phase = "idle"
+        return bin_number
 
     def stop_demo(self):
         self.pending = None
         self.motion_fault = True
 
-    def get_pill_info(
-        self,
-        pill_id: int,
-        fallback_label: str = "",
-    ):
-        row = self._database_row_for_pill(
-            pill_id
-        )
-        if not row or str(row.get("medication_name", "")).strip().casefold() != fallback_label.strip().casefold():
-            row = {}
-
-        name = (
-            row.get("medication_name")
-            or row.get("name")
-            or fallback_label
-            or f"Pill {pill_id}"
-        )
-
-        info = {
-            "name": name,
-            "strength": row.get("strength") or "",
-            "imprint": row.get("imprint") or "",
-            "color": row.get("color") or "Unknown",
-            "shape": row.get("shape") or "Unknown",
-            "dosage_form": (
-                row.get("dosage_form")
-                or row.get("form")
-                or "Medication"
-            ),
-            "description": (
-                row.get("description")
-                or "Demonstration specimen; not for medication-use decisions."
-            ),
-        }
-
-        info["image"] = self._find_pill_image(
-            name,
-            fallback_label,
-        )
-
-        return info
-
-
-    def _database_row_for_pill(self, pill_id):
-        return get_pill_record(pill_id)
-
-    def _find_pill_image(self, *names):
-        if not PILL_IMAGE_FOLDER.exists():
-            return None
-
-        targets = [
-            self._normalize_name(name)
-            for name in names
-            if name
-        ]
-
-        files = []
-
-        for pattern in (
-            "*.png",
-            "*.jpg",
-            "*.jpeg",
-            "*.PNG",
-            "*.JPG",
-            "*.JPEG",
-        ):
-            files.extend(
-                PILL_IMAGE_FOLDER.glob(pattern)
-            )
-
-        for path in files:
-            stem = self._normalize_name(
-                path.stem
-            )
-
-            if stem in targets:
-                return path
-
-        for path in files:
-            stem = self._normalize_name(
-                path.stem
-            )
-
-            for target in targets:
-                if target and (
-                    target in stem
-                    or stem in target
-                ):
-                    return path
-
-        return None
-
+    def get_pill_info(self, pill_id, fallback_label=""):
+        entry = DEMO_PILLS.get(pill_id)
+        if entry is None or (fallback_label and entry["name"] != fallback_label):
+            raise RxSortHardwareError("Unsupported or mismatched catalog entry")
+        return entry.copy()
 
     def shutdown(self, suppress_errors=False):
         if self.busy:
