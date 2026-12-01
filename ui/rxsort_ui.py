@@ -846,7 +846,10 @@ class RxSortUI(ctk.CTk):
         elif status == "WAITING" and result.get("empty_confirmed_by_ai"):
             self.show_no_pill_screen()
         elif status in ("WAITING", "REVIEW", "STOPPED"):
-            self.show_validation_result("No sorting performed", result["message"])
+            self.show_validation_result(
+                "No sorting performed", result["message"],
+                allow_eject=self.controller.reject_pending and not self.controller.motion_fault,
+            )
         else:
             self.controller.stop_demo()
             self.show_system_error_screen(
@@ -855,14 +858,57 @@ class RxSortUI(ctk.CTk):
             )
 
 
-    def show_validation_result(self, title, message):
+    def show_validation_result(self, title, message, allow_eject=False):
         self.scan_animation_running = False
         self.clear_screen()
         self.create_header("Validation", "NO MOVEMENT")
-        ctk.CTkLabel(self, text=title, font=("Arial", 24, "bold")).pack(pady=25)
-        ctk.CTkLabel(self, text=message, wraplength=650, font=("Arial", 16)).pack(pady=20)
-        ctk.CTkButton(self, text="RESCAN", command=self.show_insert_screen).pack(pady=10)
-        ctk.CTkButton(self, text="RETURN HOME", command=self.show_home_screen).pack(pady=10)
+        ctk.CTkLabel(self, text=title, font=("Arial", 24, "bold")).pack(pady=(22, 8))
+        ctk.CTkLabel(self, text=message, wraplength=650, font=("Arial", 16)).pack(pady=10)
+        if allow_eject and self.unsupervised_demo:
+            ctk.CTkLabel(
+                self, text="If one specimen is visibly present, keep clear and tap EJECT PILL.",
+                wraplength=650, text_color=MUTED,
+            ).pack(pady=5)
+            ctk.CTkButton(
+                self, text="EJECT PILL  -  BIN 10", width=240, height=48,
+                fg_color=RED, hover_color="#A83232", command=self.start_reject_ejection,
+            ).pack(pady=8)
+        ctk.CTkButton(self, text="RESCAN", width=200, height=38,
+                      command=self.show_insert_screen).pack(pady=5)
+        ctk.CTkButton(self, text="RETURN HOME", width=200, height=38,
+                      command=self.show_home_screen).pack(pady=5)
+
+    def start_reject_ejection(self):
+        worker = getattr(self, "_hardware_worker", None)
+        if (self._closing or not self.unsupervised_demo or self.controller is None
+                or self.controller.busy or self.controller.motion_fault
+                or not self.controller.reject_pending
+                or (worker is not None and worker.is_alive())):
+            return
+        self.show_reject_sorting_screen(auto_complete=False)
+        self._demo_worker(
+            lambda: self.controller.eject_uncertain_specimen(
+                self._demo_stop.is_set, self.unsupervised_progress),
+            self.finish_reject_ejection,
+        )
+
+    def finish_reject_ejection(self, result):
+        if self._closing:
+            return
+        if result["status"] == "REJECTED":
+            add_pill_to_bin(REJECT_BIN, None, {"name": "Unidentified specimen"})
+            self.current_pill = None
+            self.current_pill_id = None
+            self.current_bin = None
+            self.show_reject_screen()
+        elif result["status"] == "STOPPED":
+            self.show_validation_result("Ejection stopped", result["message"])
+        else:
+            self.controller.stop_demo()
+            self.show_system_error_screen(
+                "Ejection stopped", result["message"] +
+                "\nIsolate motor power and inspect before restarting.",
+            )
 
 
     def show_motor_free_candidate(self, pill, result):
@@ -1709,6 +1755,12 @@ class RxSortUI(ctk.CTk):
                 justify="center",
             )
             description.pack()
+            if self.unsupervised_demo:
+                count = bin_contents.get(REJECT_BIN, {}).get("count", 0)
+                ctk.CTkLabel(
+                    self.bin_detail_panel, text=f"{count} recorded eject cycle(s)",
+                    font=("Arial", 13, "bold"), text_color=RED,
+                ).pack(pady=12)
 
         elif bin_number in bin_contents:
             content = bin_contents[bin_number]
@@ -1897,8 +1949,11 @@ class RxSortUI(ctk.CTk):
         message = ctk.CTkLabel(
             card,
             text=(
-                f"The pill has been moved to Reject Bin {REJECT_BIN}.\n"
-                "Retrieve the medication and try scanning it again."
+                (f"Ejection commands completed for Bin {REJECT_BIN}.\n"
+                 "Physical delivery is unverified. Retrieve during unloading."
+                 if self.unsupervised_demo else
+                 f"The pill has been moved to Reject Bin {REJECT_BIN}.\n"
+                 "Retrieve the medication and try scanning it again.")
             ),
             font=("Arial", 16),
             text_color=TEXT,
@@ -1914,7 +1969,7 @@ class RxSortUI(ctk.CTk):
 
         retry = ctk.CTkButton(
             button_frame,
-            text="TRY AGAIN",
+            text="SCAN NEXT" if self.unsupervised_demo else "TRY AGAIN",
             width=150,
             height=42,
             fg_color=BLUE,
@@ -1933,7 +1988,7 @@ class RxSortUI(ctk.CTk):
             border_color="#B8C7D1",
             text_color=TEXT,
             hover_color="#EDF3F6",
-            command=self.show_home_screen,
+            command=self.show_unloading_screen if self.unsupervised_demo else self.show_home_screen,
         )
         done.grid(row=0, column=1, padx=7)
 

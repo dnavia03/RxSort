@@ -4,7 +4,7 @@ No physical position or destination sensor is available. Never treat a
 completed command sequence as verified medication sorting. Dedicated
 non-consumable demonstration specimens only.
 """
-from config import EMPTY
+from config import EMPTY, REJECT_BIN, PUSH_STEPS, RETRACT_STEPS, CAROUSEL_STEPS_PER_BIN
 from ui.bin_assignment import next_available_bin
 
 def _waiting(result):
@@ -67,4 +67,31 @@ def run_unsupervised_cycle(scan, rotate, push, assignments, stop_requested, prog
     return {"status": "COMPLETE", "message": "Motion commands completed; chamber and physical bin delivery unverified.",
             "pill_id": pill_id, "label": second["label"], "bin": target,
             "confidence": min(first["confidence"], second["confidence"]),
+            "delivery_verified": False}
+
+
+def run_reject_cycle(rotate, push, stop_requested, progress):
+    """Reject one visible demo specimen after the operator requests it.
+
+    No classification, medication-bin assignment, or delivery claim is made.
+    The caller must enforce the pending uncertain-scan and hardware-ready gates.
+    """
+    if stop_requested():
+        return {"status": "STOPPED", "message": "Ejection stopped before movement."}
+    if min(PUSH_STEPS, RETRACT_STEPS, CAROUSEL_STEPS_PER_BIN) <= 0:
+        return {"status": "FAULT", "message": "Invalid motor step calibration; no ejection."}
+    progress(f"Positioning carousel at reject bin {REJECT_BIN}...")
+    if stop_requested():
+        return {"status": "STOPPED", "message": "Ejection stopped before movement."}
+    rotate(REJECT_BIN)
+    if stop_requested():
+        return {"status": "FAULT", "message": "Stopped after positioning; no push issued."}
+    progress("Ejecting specimen. Keep clear...")
+    if stop_requested():
+        return {"status": "FAULT", "message": "Stopped after positioning; no push issued."}
+    push()
+    if stop_requested():
+        return {"status": "FAULT", "message": "Stopped after ejection command."}
+    return {"status": "REJECTED", "bin": REJECT_BIN,
+            "message": "Reject motion commands completed; physical delivery unverified.",
             "delivery_verified": False}

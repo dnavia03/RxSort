@@ -10,7 +10,7 @@ from config import (ROOT, MODELS, FILES, DEFAULT_MODEL_PAIR, LABEL_TO_PILL_ID,
 from ai_interface.decision_logic import decision
 from ai_interface.edge_impulse_interface import open_model, classify
 from vision.camera import open_cameras, capture_pair, safe_call
-from ui.unsupervised_demo import run_unsupervised_cycle
+from ui.unsupervised_demo import run_unsupervised_cycle, run_reject_cycle
 
 class RxSortHardwareError(RuntimeError):
     pass
@@ -30,6 +30,7 @@ class RxSortController:
         self.phase = "idle"
         self.bin_assignments = {}
         self.pending_delivery = None
+        self.reject_pending = False
 
     def initialize(self, progress_callback=None):
         if self.initialized:
@@ -105,6 +106,7 @@ class RxSortController:
     def unsupervised_cycle(self, stop_requested, progress_callback=None, on_route=None):
         if not self.unsupervised_demo or not self.initialized or self.busy or self.motion_fault or self.phase != "idle":
             raise RxSortHardwareError("Unsupervised demonstration not ready")
+        self.reject_pending = False
         self.busy = True
         try:
             result = run_unsupervised_cycle(
@@ -118,11 +120,42 @@ class RxSortController:
             )
             if result["status"] == "FAULT":
                 self.motion_fault = True
+            self.reject_pending = (result["status"] == "REVIEW"
+                                   or (result["status"] == "WAITING"
+                                       and not result.get("empty_confirmed_by_ai")))
             # Record actual command outcomes; no physical destination feedback.
             log = self.runs / "unsupervised_cycles.jsonl"
             log.parent.mkdir(parents=True, exist_ok=True)
             with log.open("a") as f:
                 f.write(json.dumps({"timestamp": datetime.now(timezone.utc).isoformat(), **result}) + "\n")
+            return result
+        except BaseException:
+            self.motion_fault = True
+            raise
+        finally:
+            self.busy = False
+
+    def eject_uncertain_specimen(self, stop_requested, progress_callback=None):
+        """One operator-requested reject cycle, only after an uncertain scan."""
+        if (not self.unsupervised_demo or not self.initialized or self.busy
+                or self.motion_fault or self.phase != "idle" or not self.reject_pending):
+            raise RxSortHardwareError("No uncertain specimen eligible for ejection")
+        self.reject_pending = False
+        self.busy = True
+        try:
+            result = run_reject_cycle(
+                rotate=self.carousel.rotate_to_bin,
+                push=self.pusher.push_cycle,
+                stop_requested=stop_requested,
+                progress=lambda msg: self._progress(progress_callback, 0, msg),
+            )
+            if result["status"] == "FAULT":
+                self.motion_fault = True
+            log = self.runs / "unsupervised_cycles.jsonl"
+            log.parent.mkdir(parents=True, exist_ok=True)
+            with log.open("a") as f:
+                f.write(json.dumps({"timestamp": datetime.now(timezone.utc).isoformat(),
+                                    **result}) + "\n")
             return result
         except BaseException:
             self.motion_fault = True
@@ -185,6 +218,7 @@ class RxSortController:
         return bin_number
 
     def stop_demo(self):
+        self.reject_pending = False
         self.pending = None
         self.motion_fault = True
 
