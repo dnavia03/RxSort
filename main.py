@@ -15,8 +15,7 @@ def main():
             print("Unsupervised UI demo: one dedicated specimen per scan, stay beside the power disconnect.")
             print("No position or delivery sensor: commanded bins are NOT verified physical destinations.")
         print("Empty bins, align bin 1, retract pusher with motor power isolated, and verify guards and power disconnect.")
-        if input("Type READY only after physically checking all conditions: ").strip() != "READY":
-            return
+        print("Confirm READY on the touchscreen after physically checking all conditions.")
     import customtkinter as ctk
     from ui.rxsort_ui import RxSortUI, UI_SCALE
     ctk.set_appearance_mode("light")

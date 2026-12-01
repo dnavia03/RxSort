@@ -2,7 +2,9 @@ import random
 import threading
 import time
 import sys
+import os
 from pathlib import Path
+from tkinter import messagebox
 
 import customtkinter as ctk
 from PIL import Image
@@ -111,6 +113,8 @@ class RxSortUI(ctk.CTk):
         self.unsupervised_demo = unsupervised_demo
         self._demo_stop = threading.Event()
         self._closing = False
+        self._restart_requested = False
+        self._startup_confirmed = not (supervised_demo or unsupervised_demo)
 
         self.title("RxSort")
         self.geometry(f"{WINDOW_WIDTH}x{WINDOW_HEIGHT}+0+0")
@@ -146,9 +150,11 @@ class RxSortUI(ctk.CTk):
 
         if DEMO_MODE:
             self.show_home_screen()
+        elif not self._startup_confirmed:
+            self.show_startup_ready_screen()
         else:
             self.show_initializing_screen()
-            self.after(100, self.start_real_system_initialization)
+            self._after_active(100, self.start_real_system_initialization)
 
     # ======================================================
     # FULLSCREEN CONTROLS
@@ -165,6 +171,53 @@ class RxSortUI(ctk.CTk):
     # ======================================================
     # REAL SYSTEM INITIALIZATION / SHUTDOWN
     # ======================================================
+
+    def _after_active(self, delay, callback):
+        """Ignore stale UI callbacks once shutdown/restart has begun."""
+        if not self._closing:
+            self.after(delay, lambda: None if self._closing else callback())
+
+    def show_startup_ready_screen(self):
+        """Touchscreen replacement for the former terminal READY prompt."""
+        self.clear_screen()
+        self.create_header("System Startup", "PHYSICAL CHECK REQUIRED")
+        card = ctk.CTkFrame(
+            self, width=700, height=350, corner_radius=24, fg_color=WHITE,
+            border_width=1, border_color=CARD_BORDER,
+        )
+        card.pack(expand=True, pady=(12, 16))
+        card.pack_propagate(False)
+        ctk.CTkLabel(
+            card, text="Prepare RxSort", font=("Arial", 25, "bold"),
+            text_color=TEXT,
+        ).pack(pady=(20, 12))
+        ctk.CTkLabel(
+            card,
+            text=("With motor power isolated:\n"
+                  "Empty all bins and the imaging chamber.\n"
+                  "Physically align bin 1 and verify the pusher is retracted.\n"
+                  "Check guards and keep the motor power disconnect accessible.\n\n"
+                  "Dedicated demonstration specimens only.\n"
+                  "Restore motor power only when everything is clear."),
+            font=("Arial", 15), text_color=MUTED, justify="center",
+            wraplength=640,
+        ).pack(pady=(0, 12))
+        ctk.CTkButton(
+            card, text="READY", width=230, height=48, corner_radius=10,
+            font=("Arial", 17, "bold"), fg_color=BLUE,
+            hover_color="#1189BC", command=self.confirm_startup_ready,
+        ).pack(pady=6)
+        ctk.CTkLabel(
+            card, text="Tap READY only after completing the physical checks.",
+            font=("Arial", 12), text_color=MUTED,
+        ).pack(pady=(2, 6))
+
+    def confirm_startup_ready(self):
+        if self._closing or self._startup_confirmed:
+            return
+        self._startup_confirmed = True
+        self.show_initializing_screen()
+        self._after_active(100, self.start_real_system_initialization)
 
     def show_initializing_screen(self):
         self.clear_screen()
@@ -213,6 +266,8 @@ class RxSortUI(ctk.CTk):
         self.system_progress.set(0)
 
     def start_real_system_initialization(self):
+        if self._closing or not self._startup_confirmed:
+            return
         worker = threading.Thread(
             target=self.initialize_real_system,
             daemon=True,
@@ -224,10 +279,10 @@ class RxSortUI(ctk.CTk):
         try:
             self.controller = RxSortController(supervised_demo=self.supervised_demo, unsupervised_demo=self.unsupervised_demo)
             self.controller.initialize(self.controller_startup_progress)
-            self.after(0, self.show_home_screen)
+            self._after_active(0, self.show_home_screen)
 
         except Exception as error:
-            self.after(
+            self._after_active(
                 0,
                 lambda e=error: self.show_system_error_screen(
                     "RxSort could not initialize.",
@@ -236,7 +291,7 @@ class RxSortUI(ctk.CTk):
             )
 
     def controller_startup_progress(self, value, message):
-        self.after(
+        self._after_active(
             0,
             lambda v=value, m=message: self.update_startup_progress(v, m),
         )
@@ -310,9 +365,75 @@ class RxSortUI(ctk.CTk):
 
         self.controller = None
         self.show_initializing_screen()
-        self.after(100, self.start_real_system_initialization)
+        self._after_active(100, self.start_real_system_initialization)
+
+    def request_restart(self):
+        """Restart the application, not the Raspberry Pi."""
+        if self._closing or self._restart_requested:
+            return
+        if not messagebox.askyesno(
+            "Restart RxSort?",
+            "Restart the app in its current mode?\n\n"
+            "The current scan will stop at a safe command boundary. "
+            "Recorded bin assignments will be cleared.\n"
+            "For motor demonstrations, empty and realign the hardware "
+            "before confirming READY again.",
+            parent=self, default="no",
+        ):
+            return
+        if self._closing:
+            return
+        self._restart_requested = True
+        self._closing = True
+        self._demo_stop.set()
+        self.clear_screen()
+        self.create_header("Restarting RxSort", "STOPPING WORK")
+        ctk.CTkLabel(
+            self, text="Restarting application...", font=("Arial", 25, "bold"),
+            text_color=TEXT,
+        ).pack(pady=(65, 12))
+        ctk.CTkLabel(
+            self, text=("Waiting for active hardware commands to finish.\n"
+                        "Keep clear of the mechanism.\n"
+                        "Use the motor power disconnect if immediate intervention is needed."),
+            font=("Arial", 15), text_color=MUTED, wraplength=670,
+            justify="center",
+        ).pack(pady=10)
+        self.after(100, self._finish_restart)
+
+    def _finish_restart(self):
+        if not self._restart_requested:
+            return
+        worker = getattr(self, "_hardware_worker", None)
+        if ((worker is not None and worker.is_alive())
+                or (self.controller is not None and self.controller.busy)):
+            self.after(200, self._finish_restart)
+            return
+        try:
+            if self.controller is not None:
+                self.controller.shutdown()
+            # A new process image releases any remaining library state and
+            # re-enters the touchscreen READY gate before motor initialization.
+            argv = [sys.executable, "-m", "main"]
+            if self.unsupervised_demo:
+                argv.append("--unsupervised-demo")
+            elif self.supervised_demo:
+                argv.append("--supervised-demo")
+            os.chdir(PROJECT_ROOT)
+            os.execv(sys.executable, argv)
+        except Exception as exc:
+            self._restart_requested = False
+            self._closing = False
+            if self.controller is not None:
+                self.controller.stop_demo()
+            self.show_system_error_screen(
+                "RxSort restart failed",
+                str(exc) + "\nIsolate motor power and inspect before retrying.",
+            )
 
     def on_close(self, event=None):
+        if self._restart_requested:
+            return
         self._closing = True
         self._demo_stop.set()
         if getattr(self, '_hardware_worker', None) is not None and self._hardware_worker.is_alive():
@@ -417,7 +538,18 @@ class RxSortUI(ctk.CTk):
                 font=("Arial", 12, "bold"),
                 text_color="#A9C2D2",
             )
-            subtitle_label.place(relx=0.96, rely=0.50, anchor="e")
+            subtitle_label.place(relx=0.81, rely=0.50, anchor="e")
+
+        # Every screen shares this header, including startup, errors, scanning,
+        # motion, and unloading. Small but still comfortable for touch input.
+        restart_button = ctk.CTkButton(
+            header, text="RESTART", width=108, height=34, corner_radius=8,
+            font=("Arial", 12, "bold"), fg_color=NAVY,
+            border_width=1, border_color="#7897AA", text_color="#CDEAF7",
+            hover_color="#254B63", command=self.request_restart,
+            state="disabled" if self._restart_requested else "normal",
+        )
+        restart_button.place(relx=0.98, rely=0.50, anchor="e")
 
     # ======================================================
     # HOME SCREEN
@@ -676,7 +808,7 @@ class RxSortUI(ctk.CTk):
         except Exception:
             return
 
-        self.after(400, self.animate_scanning_dots)
+        self._after_active(400, self.animate_scanning_dots)
 
     def animate_progress(self):
         if not self.scan_animation_running:
@@ -702,7 +834,7 @@ class RxSortUI(ctk.CTk):
         except Exception:
             return
 
-        self.after(100, self.animate_progress)
+        self._after_active(100, self.animate_progress)
 
     # ======================================================
     # DEMO / REAL SCAN PROCESS
@@ -720,7 +852,7 @@ class RxSortUI(ctk.CTk):
                 bin_number = get_bin_for_pill(pill_id)
 
                 if bin_number is None:
-                    self.after(0, self.show_carousel_full_screen)
+                    self._after_active(0, self.show_carousel_full_screen)
                     return
 
                 self.current_pill_id = pill_id
@@ -733,7 +865,7 @@ class RxSortUI(ctk.CTk):
                     pill,
                 )
 
-                self.after(
+                self._after_active(
                     0,
                     lambda: self.show_sorting_screen(
                         pill,
@@ -741,7 +873,7 @@ class RxSortUI(ctk.CTk):
                     ),
                 )
             else:
-                self.after(0, self.show_reject_sorting_screen)
+                self._after_active(0, self.show_reject_sorting_screen)
 
             return
 
@@ -749,7 +881,7 @@ class RxSortUI(ctk.CTk):
         # REAL RXSORT WORKFLOW
         # ==================================================
         if self.controller is None or not self.controller.initialized:
-            self.after(
+            self._after_active(
                 0,
                 lambda: self.show_system_error_screen(
                     "RxSort is not ready.",
@@ -770,11 +902,11 @@ class RxSortUI(ctk.CTk):
             decision = result.get("decision")
 
             if decision == "EMPTY":
-                self.after(0, self.show_no_pill_screen)
+                self._after_active(0, self.show_no_pill_screen)
                 return
 
             if decision == "REVIEW":
-                self.after(0, lambda r=result: self.show_validation_result(
+                self._after_active(0, lambda r=result: self.show_validation_result(
                     "Manual review required", r["reason"]))
                 return
             if decision != "IDENTIFIED":
@@ -782,12 +914,12 @@ class RxSortUI(ctk.CTk):
             pill_id = result["pill_id"]
             pill = self.controller.get_pill_info(pill_id, result.get("label", ""))
             if self.supervised_demo:
-                self.after(0, lambda p=pill, r=result: self.show_demo_confirmation(p, r))
+                self._after_active(0, lambda p=pill, r=result: self.show_demo_confirmation(p, r))
             else:
-                self.after(0, lambda p=pill, r=result: self.show_motor_free_candidate(p, r))
+                self._after_active(0, lambda p=pill, r=result: self.show_motor_free_candidate(p, r))
 
         except Exception as error:
-            self.after(
+            self._after_active(
                 0,
                 lambda e=error: self.show_system_error_screen(
                     "Sorting cycle stopped.",
@@ -804,14 +936,14 @@ class RxSortUI(ctk.CTk):
                 self.unsupervised_progress,
                 self.unsupervised_route,
             )
-            self.after(0, lambda r=result: self.finish_unsupervised_scan(r))
+            self._after_active(0, lambda r=result: self.finish_unsupervised_scan(r))
         except Exception as exc:
             self.controller.stop_demo()
-            self.after(0, lambda e=exc: self.finish_unsupervised_scan(
+            self._after_active(0, lambda e=exc: self.finish_unsupervised_scan(
                 {"status": "FAULT", "message": str(e)}))
 
     def unsupervised_progress(self, value, message):
-        self.after(0, lambda m=message: self.update_unsupervised_progress(m))
+        self._after_active(0, lambda m=message: self.update_unsupervised_progress(m))
 
     def update_unsupervised_progress(self, message):
         if self._closing:
@@ -824,7 +956,7 @@ class RxSortUI(ctk.CTk):
             self.update_real_scan_progress(progress, message)
 
     def unsupervised_route(self, route):
-        self.after(0, lambda r=route: self.show_unsupervised_routing(r))
+        self._after_active(0, lambda r=route: self.show_unsupervised_routing(r))
 
     def show_unsupervised_routing(self, route):
         if self._closing:
@@ -968,10 +1100,10 @@ class RxSortUI(ctk.CTk):
         def work():
             try:
                 value = action()
-                self.after(0, lambda v=value: success(v))
+                self._after_active(0, lambda v=value: success(v))
             except Exception as exc:
                 self.controller.stop_demo()
-                self.after(0, lambda e=exc: self.show_system_error_screen(
+                self._after_active(0, lambda e=exc: self.show_system_error_screen(
                     "Demonstration stopped", str(e) + "\nIsolate motor power and inspect before restarting."))
         self._hardware_worker = threading.Thread(target=work, daemon=True)
         self._hardware_worker.start()
@@ -1011,7 +1143,7 @@ class RxSortUI(ctk.CTk):
         ctk.CTkButton(self, text="NOT VERIFIED — STOP", command=self.stop_supervised_demo).pack(pady=7)
 
     def real_scan_progress(self, value, message):
-        self.after(
+        self._after_active(
             0,
             lambda v=value, m=message: self.update_real_scan_progress(v, m),
         )
@@ -1024,7 +1156,7 @@ class RxSortUI(ctk.CTk):
             pass
 
     def real_sort_progress(self, value, message):
-        self.after(
+        self._after_active(
             0,
             lambda m=message: self.update_real_sort_status(m),
         )
@@ -1201,7 +1333,7 @@ class RxSortUI(ctk.CTk):
         # Demo mode keeps the original timed transition. Real mode waits for
         # the actual carousel + pusher cycle before showing Sort Complete.
         if auto_complete:
-            self.after(
+            self._after_active(
                 1600,
                 lambda: self.show_success_screen(pill, bin_number),
             )
@@ -1913,7 +2045,7 @@ class RxSortUI(ctk.CTk):
         self.sort_destination_label.pack(pady=(8, 0))
 
         if auto_complete:
-            self.after(1600, self.show_reject_screen)
+            self._after_active(1600, self.show_reject_screen)
 
     def show_reject_screen(self):
         self.clear_screen()
