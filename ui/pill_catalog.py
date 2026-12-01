@@ -1,7 +1,7 @@
-"""Reference metadata for the five known demonstration specimens.
+"""Reference metadata for the seven known demonstration specimens.
 
-Properties from Pill Spreadsheet.xlsx, cross-checked against DailyMed
-product labeling. These are catalog entries, not measurements or a
+Properties from Pill Spreadsheet.xlsx, the local SQLite catalog, and
+previously checked product labeling. These are catalog entries, not measurements or a
 confirmation of an unknown pill's identity. Never use for medication decisions.
 """
 from config import PILL_IMAGE_FOLDER
@@ -49,6 +49,20 @@ DEMO_PILLS = {
             "vessels to help lower high blood pressure."
         ),
     },
+    11: {
+        "name": "Acetaminophen Guaifenesin",
+        "strength": "325 mg, 200 mg, 5 mg",
+        "imprint": "44-527",
+        "color": "White",
+        "shape": "Oblong",
+        "dosage_form": "Tablet",
+        "image": PILL_IMAGE_FOLDER / "Acetaminophen Guaifenesin.png",
+        "description": (
+            "Acetaminophen is a pain reliever and fever reducer, and "
+            "guaifenesin is an expectorant. Refer to the original packaging "
+            "for the complete formulation."
+        ),
+    },
     13: {
         "name": "Benadryl Allergy Ultratab Diphenhydramine",
         "strength": "25 mg",
@@ -74,6 +88,19 @@ DEMO_PILLS = {
             "Labetalol blocks alpha-1 and beta adrenergic receptors to help "
             "lower blood pressure by reducing vascular resistance and "
             "the effects of adrenaline on the heart."
+        ),
+    },
+    19: {
+        "name": "Advil",
+        "strength": "200 mg",
+        "imprint": "Advil",
+        "color": "Pink",
+        "shape": "Round",
+        "dosage_form": "Tablet",
+        "image": PILL_IMAGE_FOLDER / "Advil.png",
+        "description": (
+            "Advil is a brand of ibuprofen, a nonsteroidal anti-inflammatory "
+            "drug used for temporary relief of pain and fever."
         ),
     },
 }
