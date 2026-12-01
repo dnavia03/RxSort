@@ -134,6 +134,7 @@ class RxSortUI(ctk.CTk):
         self.scan_animation_running = False
         self.scan_dot_count = 0
         self.bin_detail_panel = None
+        self._unloading_bins = False
         self.sort_destination_label = None
 
         # The controller is only initialized in REAL mode. Demo mode remains
@@ -1282,7 +1283,7 @@ class RxSortUI(ctk.CTk):
             border_color="#B8C7D1",
             text_color=TEXT,
             hover_color="#EDF3F6",
-            command=self.show_home_screen,
+            command=self.show_unloading_screen if self.unsupervised_demo else self.show_home_screen,
         )
         done.grid(row=0, column=3, padx=4)
 
@@ -1521,11 +1522,32 @@ class RxSortUI(ctk.CTk):
     # INTERACTIVE BIN MAP
     # ======================================================
 
-    def show_bin_map_screen(self):
+    def show_unloading_screen(self):
+        self.show_bin_map_screen(unloading=True)
+
+    def finish_unloading(self):
+        # FINISH acknowledges the operator has emptied the carousel.
+        # No movement or physical homing is commanded here.
+        if not self._unloading_bins:
+            return
+        if self.controller is not None and self.controller.busy:
+            return
+        if self.controller is not None:
+            self.controller.bin_assignments.clear()
+        pill_bin_assignments.clear()
+        bin_contents.clear()
+        self.current_pill = None
+        self.current_pill_id = None
+        self.current_bin = None
+        self._unloading_bins = False
+        self.show_home_screen()
+
+    def show_bin_map_screen(self, unloading=False):
+        self._unloading_bins = unloading
         self.clear_screen()
         self.create_header(
-            "Carousel Bin Map",
-            "COMMANDED BINS" if self.unsupervised_demo else "TAP A BIN",
+            "Retrieve Sorted Specimens" if unloading else "Carousel Bin Map",
+            "UNLOAD WITH MOTOR POWER OFF" if unloading else ("COMMANDED BINS" if self.unsupervised_demo else "TAP A BIN"),
         )
 
         card = ctk.CTkFrame(
@@ -1640,8 +1662,9 @@ class RxSortUI(ctk.CTk):
         instructions = ctk.CTkLabel(
             self.bin_detail_panel,
             text=(
-                "Tap a numbered bin to see its\nrecorded command cycles." if self.unsupervised_demo else
-                "Tap any numbered bin on the\ncarousel to see its contents."
+                "Tap a bin to review its recorded contents.\nIsolate motor power before unloading.\nKeep the carousel in its current position.\nPress FINISH when all bins are empty." if unloading else
+                ("Tap a numbered bin to see its\nrecorded command cycles." if self.unsupervised_demo else
+                "Tap any numbered bin on the\ncarousel to see its contents.")
             ),
             font=("Arial", 13),
             text_color=MUTED,
@@ -1649,17 +1672,7 @@ class RxSortUI(ctk.CTk):
         )
         instructions.pack()
 
-        back = ctk.CTkButton(
-            self.bin_detail_panel,
-            text="←  BACK",
-            width=110,
-            height=34,
-            corner_radius=9,
-            fg_color=BLUE,
-            hover_color="#1189BC",
-            command=self.return_from_bin_map,
-        )
-        back.pack(side="bottom", pady=18)
+        self.add_bin_map_navigation()
 
     def show_bin_details(self, bin_number):
         if self.bin_detail_panel is None:
@@ -1764,17 +1777,27 @@ class RxSortUI(ctk.CTk):
             )
             empty_text.pack()
 
-        back = ctk.CTkButton(
+        self.add_bin_map_navigation()
+
+    def add_bin_map_navigation(self):
+        button = ctk.CTkButton(
             self.bin_detail_panel,
-            text="←  BACK",
+            text="FINISH" if self._unloading_bins else "←  BACK",
             width=110,
             height=34,
             corner_radius=9,
             fg_color=BLUE,
             hover_color="#1189BC",
-            command=self.return_from_bin_map,
+            command=self.finish_unloading if self._unloading_bins else self.return_from_bin_map,
         )
-        back.pack(side="bottom", pady=18)
+        button.pack(side="bottom", pady=18)
+        if self._unloading_bins:
+            ctk.CTkLabel(
+                self.bin_detail_panel,
+                text="Finish after all bins are empty.",
+                font=("Arial", 12),
+                text_color=MUTED,
+            ).pack(side="bottom")
 
     def return_from_bin_map(self):
         if self.current_pill is not None and self.current_bin is not None:
