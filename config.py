@@ -21,21 +21,25 @@ EMPTY = "Nothing"
 UNKNOWN = "UNSUPPORTED"
 NO_PILL_ID = 18
 LABEL_TO_PILL_ID = {
+
     "Amlodipine Besylate & Benazepril Hydrochloride": 5,
     "Benadryl Allergy Ultratab Diphenhydramine": 13,
     "Fexofenadine Hydrochloride": 6,
     "Labetalol Hydrochloride": 15,
     "Nothing": 18,
     "Prazosin Hydrochloride": 9,
+    "Acetaminophen Guaifenesin": 11,
+    "Advil": 19,
 }
+
 FILES = {
     "original": {
-        "top": "rxsort-pill-identification-(top)-linux-aarch64-v28-impulse-#1.eim",
-        "bottom": "rxsort-pill-identification-(bottom)-linux-aarch64-v21-impulse-#1.eim",
+        "top": "rxsort-pill-identification-(top)-linux-aarch64-v30-impulse-#1.eim",
+        "bottom": "rxsort-pill-identification-(bottom)-linux-aarch64-v23-impulse-#1.eim",
     },
     "custom": {
-        "top": "rxsort-pill-identification-(top)-(custom-ml)-linux-aarch64-v3-impulse-#1.eim",
-        "bottom": "rxsort-pill-identification-(bottom)-(custom-ml)-linux-aarch64-v3-impulse-#1.eim",
+        "top": "rxsort-pill-identification-(top)-(custom-ml)-linux-aarch64-v5-impulse-#1.eim",
+        "bottom": "rxsort-pill-identification-(bottom)-(custom-ml)-linux-aarch64-v5-impulse-#1.eim",
     },
 }
 # Provisional for motor-disabled UI validation; neither pair is medically validated.
@@ -45,6 +49,7 @@ CAROUSEL_PINS = (3, 2, 4)
 CAROUSEL_STEPS_PER_BIN, CAROUSEL_STEP_DELAY = 39, 0.004
 PUSHER_PINS = (9, 10, 11)
 PUSH_STEPS, RETRACT_STEPS, PUSHER_STEP_DELAY = 3200, 3200, 0.001
+# Actual Steps are 3200 for push and 3200 for retract
 
 # Provisional gross-dark-frame check (not a presence detector).
 MIN_CROP_MEAN = {"top": 25.0, "bottom": 30.0}
